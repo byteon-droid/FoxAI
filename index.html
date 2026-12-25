@@ -4,46 +4,99 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>FoxAI</title>
+    <meta name="description" content="FoxAI – Dein KI-Assistent.">
+
     <link rel="stylesheet" href="style.css">
+
+    <!-- Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- HTML-Sicherheit -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
 </head>
+
 <body>
 
     <div class="app">
+
+        <!-- Seitenleiste -->
         <aside class="sidebar">
-            <h2>FoxAI</h2>
-            <button id="new-chat">+ Neuer Chat</button>
-            <div class="chat-history" id="chat-history">
+
+            <div class="sidebar-header">
+                <h2>FoxAI</h2>
             </div>
-            <div class="sidebar-bottom">
-                <button id="settings">Einstellungen</button>
+
+            <button id="new-chat" class="new-chat">
+                + Neuer Chat
+            </button>
+
+            <div class="history-section">
+                <h3>Chatverlauf</h3>
+                <div id="chat-history"></div>
             </div>
+
+            <div class="sidebar-footer">
+                <button id="settings-button">
+                    Einstellungen
+                </button>
+            </div>
+
         </aside>
 
+        <!-- Hauptbereich -->
         <main class="main">
+
             <header class="topbar">
-                <span>FoxAI</span>
-                <button id="profile">Profil</button>
+                <div class="topbar-title">
+                    FoxAI
+                </div>
+
+                <div class="profile">
+                    Profil
+                </div>
             </header>
 
-            <section class="chat" id="chat">
+            <!-- Chat -->
+            <section id="chat" class="chat">
+
                 <div class="welcome">
                     <h1>Willkommen bei FoxAI</h1>
                     <p>Was möchtest du heute wissen?</p>
                 </div>
+
             </section>
 
+            <!-- Eingabebereich -->
             <footer class="input-area">
-                <div class="input-box">
-                    <textarea id="message" placeholder="Schreibe eine Nachricht..." rows="1"></textarea>
-                    <button id="send">↑</button>
+
+                <div class="input-container">
+
+                    <textarea
+                        id="message"
+                        placeholder="Schreibe eine Nachricht an FoxAI..."
+                        rows="1"
+                    ></textarea>
+
+                    <button id="send" type="button">
+                        Senden
+                    </button>
+
                 </div>
-                <p>FoxAI kann Fehler machen. Überprüfe wichtige Informationen.</p>
+
+                <p class="input-disclaimer">
+                    FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
+                </p>
+
             </footer>
+
         </main>
+
     </div>
 
+    <!-- Skripte -->
     <script src="script.js"></script>
+
 </body>
 </html>
-
