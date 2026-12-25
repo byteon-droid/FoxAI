@@ -7,21 +7,34 @@ const messageInput = document.getElementById("message");
 const sendButton = document.getElementById("send");
 const newChatButton = document.getElementById("new-chat");
 const chatHistory = document.getElementById("chat-history");
-const settingsButton = document.getElementById("settings-button");
+const settingsButton =
+    document.getElementById("settings-button") ||
+    document.getElementById("settings");
+const searchInput = document.getElementById("chat-search");
+
+if (!chat || !messageInput || !sendButton || !newChatButton || !chatHistory) {
+    throw new Error("FoxAI: Ein benötigtes HTML-Element wurde nicht gefunden.");
+}
 
 let chats = [];
+let activeChatId = null;
+let isSending = false;
 
 try {
-    chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(chats)) chats = [];
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    chats = Array.isArray(saved)
+        ? saved.filter(c => c && c.id && Array.isArray(c.messages))
+        : [];
 } catch {
     chats = [];
 }
 
-let activeChatId = null;
-
 function saveChats() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+    } catch (error) {
+        console.error("Speichern fehlgeschlagen:", error);
+    }
 }
 
 function getActiveChat() {
@@ -30,7 +43,9 @@ function getActiveChat() {
 
 function createChat() {
     const newChat = {
-        id: Date.now().toString(),
+        id: crypto.randomUUID
+            ? crypto.randomUUID()
+            : Date.now().toString(),
         title: "Neuer Chat",
         messages: []
     };
@@ -44,7 +59,7 @@ function createChat() {
     messageInput.focus();
 }
 
-function renderMessage(text, sender) {
+function renderMessage(content, sender) {
     const message = document.createElement("div");
 
     message.className = sender === "user"
@@ -52,14 +67,14 @@ function renderMessage(text, sender) {
         : "message ai-message";
 
     if (sender === "ai" && window.marked && window.DOMPurify) {
-        const html = marked.parse(text, {
-            gfm: true,
-            breaks: true
-        });
-
-        message.innerHTML = DOMPurify.sanitize(html);
+        message.innerHTML = DOMPurify.sanitize(
+            marked.parse(String(content), {
+                gfm: true,
+                breaks: true
+            })
+        );
     } else {
-        message.textContent = text;
+        message.textContent = String(content);
     }
 
     chat.appendChild(message);
@@ -68,72 +83,57 @@ function renderMessage(text, sender) {
     return message;
 }
 
-function renderAssistantExtras(messageData) {
-    if (!messageData) return;
+function renderAssistantExtras(data) {
+    if (!data) return;
 
-    if (messageData.searched === true) {
+    if (data.searched) {
         const status = document.createElement("div");
         status.className = "research-status";
-
-        const dot = document.createElement("span");
-        dot.className = "research-status-dot";
-
-        const label = document.createElement("span");
-        label.textContent = "Im Internet recherchiert";
-
-        status.append(dot, label);
+        status.textContent = "Im Internet recherchiert";
         chat.appendChild(status);
     }
 
-    if (
-        !Array.isArray(messageData.sources) ||
-        messageData.sources.length === 0
-    ) {
-        return;
-    }
+    if (!Array.isArray(data.sources) || !data.sources.length) return;
 
-    const section = document.createElement("div");
+    const section = document.createElement("section");
     section.className = "sources-section";
 
     const heading = document.createElement("div");
     heading.className = "sources-heading";
-    heading.textContent = "Verwendete Quellen";
+    heading.textContent = "Quellen";
 
     const list = document.createElement("div");
     list.className = "sources-list";
 
-    messageData.sources.forEach(source => {
+    data.sources.forEach(source => {
         if (!source || typeof source.url !== "string") return;
 
-        let url;
-
         try {
-            url = new URL(source.url);
+            const url = new URL(source.url);
+            if (!["http:", "https:"].includes(url.protocol)) return;
+
+            const link = document.createElement("a");
+            link.className = "source-card";
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+
+            const title = document.createElement("span");
+            title.className = "source-title";
+            title.textContent = source.title || url.hostname;
+
+            const domain = document.createElement("span");
+            domain.className = "source-domain";
+            domain.textContent = url.hostname;
+
+            link.append(title, domain);
+            list.appendChild(link);
         } catch {
-            return;
+            // Ungültige Quellen ignorieren
         }
-
-        if (!["http:", "https:"].includes(url.protocol)) return;
-
-        const card = document.createElement("a");
-        card.className = "source-card";
-        card.href = url.href;
-        card.target = "_blank";
-        card.rel = "noopener noreferrer";
-
-        const title = document.createElement("span");
-        title.className = "source-title";
-        title.textContent = source.title || url.hostname;
-
-        const domain = document.createElement("span");
-        domain.className = "source-domain";
-        domain.textContent = url.hostname;
-
-        card.append(title, domain);
-        list.appendChild(card);
     });
 
-    if (list.children.length > 0) {
+    if (list.children.length) {
         section.append(heading, list);
         chat.appendChild(section);
     }
@@ -143,30 +143,25 @@ function renderAssistantExtras(messageData) {
 
 function renderChat() {
     const currentChat = getActiveChat();
+    chat.replaceChildren();
 
-    chat.innerHTML = "";
+    if (!currentChat || !currentChat.messages.length) {
+        const welcome = document.createElement("div");
+        welcome.className = "welcome";
 
-    if (!currentChat || currentChat.messages.length === 0) {
-        chat.innerHTML = `
-            <div class="welcome">
-                <div class="welcome-icon">F</div>
-                <div class="eyebrow">DEIN KI-ASSISTENT</div>
-                <h1>Was kann ich für dich tun?</h1>
-                <p>
-                    Ich bin FoxAI. Ich unterstütze dich bei Fragen,
-                    Ideen, Wissen und Projekten.
-                </p>
-                <div class="welcome-credit">
-                    Entwickelt von <strong>Byteon</strong>
-                </div>
-            </div>
+        welcome.innerHTML = `
+            <div class="welcome-icon">F</div>
+            <h1>Was kann ich für dich tun?</h1>
+            <p>Ich bin FoxAI. Ich unterstütze dich bei Fragen,
+            Ideen, Wissen und Projekten.</p>
         `;
+
+        chat.appendChild(welcome);
         return;
     }
 
     currentChat.messages.forEach(message => {
         const sender = message.role === "user" ? "user" : "ai";
-
         renderMessage(message.content, sender);
 
         if (sender === "ai") {
@@ -176,17 +171,24 @@ function renderChat() {
 }
 
 function renderHistory() {
-    chatHistory.innerHTML = "";
+    chatHistory.replaceChildren();
+
+    const filter = searchInput
+        ? searchInput.value.trim().toLowerCase()
+        : "";
 
     chats.forEach(currentChat => {
-        const button = document.createElement("button");
+        if (filter && !currentChat.title.toLowerCase().includes(filter)) {
+            return;
+        }
 
+        const button = document.createElement("button");
+        button.className = "history-item";
         button.textContent = currentChat.title;
         button.title = currentChat.title;
 
         if (currentChat.id === activeChatId) {
-            button.style.background = "#303030";
-            button.style.color = "#fff";
+            button.classList.add("active");
         }
 
         button.addEventListener("click", () => {
@@ -199,21 +201,22 @@ function renderHistory() {
     });
 }
 
+function isResearchRequest(text) {
+    return /\b(recherchiere|recherchier|recherche|im internet|online suchen|suche im web|aktuelle informationen|aktuelle nachrichten|news|quellen|websuche)\b/i.test(text);
+}
+
 async function sendMessage() {
     const text = messageInput.value.trim();
 
-    if (!text || sendButton.disabled) return;
+    if (!text || isSending) return;
 
-    if (!activeChatId) {
-        createChat();
-    }
+    if (!activeChatId) createChat();
 
     const currentChat = getActiveChat();
-
     if (!currentChat) return;
 
-    const welcome = document.querySelector(".welcome");
-    if (welcome) welcome.remove();
+    isSending = true;
+    sendButton.disabled = true;
 
     currentChat.messages.push({
         role: "user",
@@ -221,23 +224,19 @@ async function sendMessage() {
     });
 
     if (currentChat.title === "Neuer Chat") {
-        currentChat.title = text.length > 32
-            ? text.substring(0, 32) + "..."
+        currentChat.title = text.length > 36
+            ? text.substring(0, 36) + "…"
             : text;
     }
 
-    saveChats();
-    renderHistory();
-    renderMessage(text, "user");
-
     messageInput.value = "";
     messageInput.style.height = "auto";
-    sendButton.disabled = true;
 
-    const loadingMessage = renderMessage(
-        "FoxAI verarbeitet deine Anfrage ...",
-        "ai"
-    );
+    saveChats();
+    renderHistory();
+    renderChat();
+
+    const loading = renderMessage("FoxAI denkt nach …", "ai");
 
     try {
         const response = await fetch(WORKER_URL, {
@@ -246,21 +245,28 @@ async function sendMessage() {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                messages: currentChat.messages
+                messages: currentChat.messages.slice(-40),
+                search: isResearchRequest(text)
             })
         });
 
-        const data = await response.json();
+        let data;
+
+        try {
+            data = await response.json();
+        } catch {
+            throw new Error("Der Server hat keine gültige Antwort geliefert.");
+        }
 
         if (!response.ok) {
-            throw new Error(data.error || `HTTP ${response.status}`);
+            throw new Error(data.error || `Serverfehler ${response.status}`);
         }
 
-        if (!data.reply) {
-            throw new Error("Keine Antwort erhalten.");
+        if (typeof data.reply !== "string" || !data.reply.trim()) {
+            throw new Error("FoxAI hat keine Antwort erhalten.");
         }
 
-        loadingMessage.remove();
+        loading.remove();
 
         const assistantMessage = {
             role: "assistant",
@@ -271,21 +277,61 @@ async function sendMessage() {
 
         currentChat.messages.push(assistantMessage);
 
+        saveChats();
         renderMessage(assistantMessage.content, "ai");
         renderAssistantExtras(assistantMessage);
 
-        saveChats();
-
     } catch (error) {
-        loadingMessage.textContent =
-            "FoxAI-Fehler: " + error.message;
-
-        console.error("FoxAI Fehler:", error);
+        loading.textContent = "Fehler: " + error.message;
+        console.error("FoxAI:", error);
 
     } finally {
+        isSending = false;
         sendButton.disabled = false;
         messageInput.focus();
     }
+}
+
+function openSettings() {
+    const existing = document.getElementById("foxai-settings-dialog");
+    if (existing) {
+        existing.showModal();
+        return;
+    }
+
+    const dialog = document.createElement("dialog");
+    dialog.id = "foxai-settings-dialog";
+
+    dialog.innerHTML = `
+        <div class="settings-content">
+            <h2>Einstellungen</h2>
+            <p>FoxAI-Einstellungen</p>
+            <button type="button" id="clear-chats">Alle Chats löschen</button>
+            <button type="button" id="close-settings">Schließen</button>
+        </div>
+    `;
+
+    document.body.appendChild(dialog);
+
+    dialog.querySelector("#close-settings").addEventListener("click", () => {
+        dialog.close();
+    });
+
+    dialog.querySelector("#clear-chats").addEventListener("click", () => {
+        if (!confirm("Möchtest du wirklich alle Chats löschen?")) return;
+
+        chats = [];
+        activeChatId = null;
+        saveChats();
+        createChat();
+        dialog.close();
+    });
+
+    dialog.addEventListener("click", event => {
+        if (event.target === dialog) dialog.close();
+    });
+
+    dialog.showModal();
 }
 
 sendButton.addEventListener("click", sendMessage);
@@ -305,14 +351,15 @@ messageInput.addEventListener("input", () => {
 
 newChatButton.addEventListener("click", createChat);
 
-if (settingsButton) {
-    settingsButton.addEventListener("click", () => {
-        alert("FoxAI-Einstellungen sind noch in Entwicklung.");
-    });
+if (searchInput) {
+    searchInput.addEventListener("input", renderHistory);
 }
 
-// Gespeicherte Gespräche laden
-if (chats.length > 0) {
+if (settingsButton) {
+    settingsButton.addEventListener("click", openSettings);
+}
+
+if (chats.length) {
     activeChatId = chats[0].id;
     renderHistory();
     renderChat();
