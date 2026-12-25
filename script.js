@@ -8,7 +8,15 @@ const sendButton = document.getElementById("send");
 const newChatButton = document.getElementById("new-chat");
 const chatHistory = document.getElementById("chat-history");
 
-let chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let chats = [];
+
+try {
+    chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (!Array.isArray(chats)) chats = [];
+} catch {
+    chats = [];
+}
+
 let activeChatId = null;
 
 function saveChats() {
@@ -32,22 +40,27 @@ function createChat() {
     saveChats();
     renderHistory();
     renderChat();
+    messageInput.focus();
 }
 
-function addMessage(text, sender) {
+function renderMessage(text, sender) {
     const message = document.createElement("div");
 
-    message.className = sender === "ai"
-        ? "message ai-message"
-        : "message user-message";
+    message.className = sender === "user"
+        ? "message user-message"
+        : "message ai-message";
 
-    if (sender === "ai" && window.marked && window.DOMPurify) {
-        message.innerHTML = DOMPurify.sanitize(
-            marked.parse(text, {
-                gfm: true,
-                breaks: true
-            })
-        );
+    if (
+        sender === "ai" &&
+        window.marked &&
+        window.DOMPurify
+    ) {
+        const html = marked.parse(text, {
+            gfm: true,
+            breaks: true
+        });
+
+        message.innerHTML = DOMPurify.sanitize(html);
     } else {
         message.textContent = text;
     }
@@ -66,15 +79,23 @@ function renderChat() {
     if (!currentChat || currentChat.messages.length === 0) {
         chat.innerHTML = `
             <div class="welcome">
-                <h1>Willkommen bei FoxAI</h1>
-                <p>Was möchtest du heute wissen?</p>
+                <div class="welcome-icon">F</div>
+                <div class="eyebrow">DEIN KI-ASSISTENT</div>
+                <h1>Was kann ich für dich tun?</h1>
+                <p>
+                    Ich bin FoxAI. Ich unterstütze dich bei Fragen,
+                    Ideen, Wissen und Projekten.
+                </p>
+                <div class="welcome-credit">
+                    Entwickelt von <strong>Byteon</strong>
+                </div>
             </div>
         `;
         return;
     }
 
     currentChat.messages.forEach(message => {
-        addMessage(
+        renderMessage(
             message.content,
             message.role === "user" ? "user" : "ai"
         );
@@ -88,16 +109,12 @@ function renderHistory() {
         const button = document.createElement("button");
 
         button.textContent = currentChat.title;
-        button.style.display = "block";
-        button.style.width = "100%";
-        button.style.textAlign = "left";
-        button.style.padding = "12px";
-        button.style.color = "#999";
-        button.style.background = currentChat.id === activeChatId
-            ? "#303030"
-            : "transparent";
-        button.style.border = "none";
-        button.style.cursor = "pointer";
+        button.title = currentChat.title;
+
+        if (currentChat.id === activeChatId) {
+            button.style.background = "#303030";
+            button.style.color = "#fff";
+        }
 
         button.addEventListener("click", () => {
             activeChatId = currentChat.id;
@@ -120,6 +137,8 @@ async function sendMessage() {
 
     const currentChat = getActiveChat();
 
+    if (!currentChat) return;
+
     const welcome = document.querySelector(".welcome");
     if (welcome) welcome.remove();
 
@@ -129,19 +148,24 @@ async function sendMessage() {
     });
 
     if (currentChat.title === "Neuer Chat") {
-        currentChat.title = text.length > 30
-            ? text.substring(0, 30) + "..."
+        currentChat.title = text.length > 32
+            ? text.substring(0, 32) + "..."
             : text;
     }
 
     saveChats();
     renderHistory();
 
-    addMessage(text, "user");
+    renderMessage(text, "user");
+
     messageInput.value = "";
+    messageInput.style.height = "auto";
     sendButton.disabled = true;
 
-    const loadingMessage = addMessage("FoxAI denkt nach...", "ai");
+    const loadingMessage = renderMessage(
+        "FoxAI denkt nach...",
+        "ai"
+    );
 
     try {
         const response = await fetch(WORKER_URL, {
@@ -164,15 +188,17 @@ async function sendMessage() {
             throw new Error("Keine Antwort erhalten.");
         }
 
+        const html = window.marked
+            ? marked.parse(data.reply, {
+                gfm: true,
+                breaks: true
+            })
+            : null;
+
         loadingMessage.innerHTML = "";
 
-        if (window.marked && window.DOMPurify) {
-            loadingMessage.innerHTML = DOMPurify.sanitize(
-                marked.parse(data.reply, {
-                    gfm: true,
-                    breaks: true
-                })
-            );
+        if (html && window.DOMPurify) {
+            loadingMessage.innerHTML = DOMPurify.sanitize(html);
         } else {
             loadingMessage.textContent = data.reply;
         }
@@ -185,12 +211,10 @@ async function sendMessage() {
         saveChats();
 
     } catch (error) {
-        loadingMessage.textContent = "FoxAI-Fehler: " + error.message;
+        loadingMessage.textContent =
+            "FoxAI-Fehler: " + error.message;
 
-        currentChat.messages.pop();
-        saveChats();
-
-        console.error("FoxAI:", error);
+        console.error("FoxAI Fehler:", error);
 
     } finally {
         sendButton.disabled = false;
@@ -207,8 +231,23 @@ messageInput.addEventListener("keydown", event => {
     }
 });
 
+messageInput.addEventListener("input", () => {
+    messageInput.style.height = "auto";
+    messageInput.style.height =
+        Math.min(messageInput.scrollHeight, 180) + "px";
+});
+
 newChatButton.addEventListener("click", createChat);
 
+const settingsButton = document.getElementById("settings-button");
+
+if (settingsButton) {
+    settingsButton.addEventListener("click", () => {
+        alert("FoxAI-Einstellungen sind noch in Entwicklung.");
+    });
+}
+
+// Gespeicherte Gespräche laden
 if (chats.length > 0) {
     activeChatId = chats[0].id;
     renderHistory();
