@@ -1,9 +1,13 @@
 
+const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
+
 const chat = document.getElementById("chat");
 const messageInput = document.getElementById("message");
 const sendButton = document.getElementById("send");
 const newChatButton = document.getElementById("new-chat");
 const chatHistory = document.getElementById("chat-history");
+
+let conversation = [];
 
 function addMessage(text, sender) {
     const message = document.createElement("div");
@@ -28,19 +32,26 @@ function addMessage(text, sender) {
     message.textContent = text;
     chat.appendChild(message);
     chat.scrollTop = chat.scrollHeight;
+
+    return message;
 }
 
-function sendMessage() {
+async function sendMessage() {
     const text = messageInput.value.trim();
 
-    if (text === "") return;
+    if (!text || sendButton.disabled) return;
 
     const welcome = document.querySelector(".welcome");
     if (welcome) welcome.remove();
 
     addMessage(text, "user");
+    conversation.push({
+        role: "user",
+        content: text
+    });
 
     messageInput.value = "";
+    sendButton.disabled = true;
 
     const title = text.length > 30
         ? text.substring(0, 30) + "..."
@@ -55,10 +66,47 @@ function sendMessage() {
     historyEntry.style.color = "#999";
     chatHistory.prepend(historyEntry);
 
-    addMessage(
-        "FoxAI ist noch nicht mit einem KI-Modell verbunden. Die Chatoberfläche funktioniert bereits!",
-        "ai"
-    );
+    const loadingMessage = addMessage("FoxAI denkt nach...", "ai");
+
+    try {
+        const response = await fetch(WORKER_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                messages: conversation
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || `HTTP ${response.status}`);
+        }
+
+        if (!data.reply) {
+            throw new Error("Keine Antwort vom KI-Modell erhalten.");
+        }
+
+        loadingMessage.textContent = data.reply;
+
+        conversation.push({
+            role: "assistant",
+            content: data.reply
+        });
+
+    } catch (error) {
+        loadingMessage.textContent =
+            "FoxAI-Fehler: " + error.message;
+
+        conversation.pop();
+        console.error("FoxAI Fehler:", error);
+
+    } finally {
+        sendButton.disabled = false;
+        messageInput.focus();
+    }
 }
 
 sendButton.addEventListener("click", sendMessage);
@@ -77,6 +125,7 @@ newChatButton.addEventListener("click", function() {
             <p>Was möchtest du heute wissen?</p>
         </div>
     `;
-    messageInput.value = "";
-});
 
+    messageInput.value = "";
+    conversation = [];
+});
