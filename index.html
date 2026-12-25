@@ -2,185 +2,130 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#111214">
-
-    <title>FoxAI – Byteon</title>
-    <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
-
-    <link rel="stylesheet" href="./style.css">
-
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111210">
+  <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
+  <title>FoxAI – by Byteon</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 </head>
-
 <body>
-<div class="app">
-
+  <div class="app-shell">
     <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><span></span><span></span><span></span></div>
+        <div class="brand-name">fox<span>ai</span><small>BY BYTEON</small></div>
+      </div>
 
-        <div class="brand">
-            <div class="brand-symbol">F</div>
-            <div class="brand-text">
-                <strong>FoxAI</strong>
-                <span>by Byteon</span>
-            </div>
+      <button class="new-chat" id="new-chat">
+        <span class="plus">+</span>
+        <span>Neuer Chat</span>
+        <kbd>⌘ K</kbd>
+      </button>
+
+      <div class="sidebar-label">ARBEITSBEREICH</div>
+      <nav class="side-nav">
+        <button class="nav-item active"><span class="nav-symbol">◫</span> Chat</button>
+        <button class="nav-item" id="settings"><span class="nav-symbol">⚙</span> Einstellungen</button>
+      </nav>
+
+      <div class="history-heading">
+        <span>LETZTE CHATS</span>
+      </div>
+      <div class="chat-history" id="chat-history"></div>
+
+      <div class="sidebar-bottom">
+        <div class="account-mark">B</div>
+        <div class="account-info">
+          <strong>Byteon</strong>
+          <span>FoxAI Assistant</span>
         </div>
-
-        <button id="new-chat" class="new-chat">
-            <span class="plus">+</span>
-            Neuer Chat
-        </button>
-
-        <div class="sidebar-label">Arbeitsbereich</div>
-
-        <div class="navigation-item active">
-            <span>◈</span>
-            Gespräche
-        </div>
-
-        <div class="sidebar-label history-label">Verlauf</div>
-
-        <div id="chat-history" class="chat-history"></div>
-
-        <div class="sidebar-bottom">
-            <button id="settings" class="settings-button">
-                <span>⚙</span>
-                Einstellungen
-            </button>
-
-            <div class="account">
-                <div class="account-avatar">B</div>
-                <div class="account-info">
-                    <strong>FoxAI</strong>
-                    <span>Private Preview</span>
-                </div>
-                <span class="account-menu">•••</span>
-            </div>
-        </div>
-
+        <span class="account-menu">···</span>
+      </div>
     </aside>
 
-    <main class="main">
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button menu-toggle" id="menu-toggle" aria-label="Menü öffnen">☰</button>
+          <div class="breadcrumb">FoxAI <span>/</span> <strong>Neuer Chat</strong></div>
+        </div>
+        <div class="topbar-right">
+          <div class="online-indicator"><i></i> Online</div>
+          <div class="model-label">FOXAI <span>·</span> ASSISTANT</div>
+        </div>
+      </header>
 
-        <header class="topbar">
+      <section class="conversation" id="conversation">
+        <div class="welcome" id="welcome">
+          <div class="welcome-eyebrow"><span class="eyebrow-line"></span> DEIN KI-ASSISTENT <span class="eyebrow-line"></span></div>
+          <h1>Was möchtest<br>du <span>entdecken?</span></h1>
+          <p class="welcome-description">Ideen entwickeln, Antworten finden und Neues verstehen.<br>Stell FoxAI einfach deine Frage.</p>
 
-            <div class="topbar-left">
-                <button id="menu-toggle" class="menu-toggle" aria-label="Menü öffnen">
-                    ☰
-                </button>
+          <div class="suggestion-grid">
+            <button class="suggestion-card" data-prompt="Erkläre mir ein kompliziertes Thema einfach.">
+              <span class="suggestion-icon idea">✳</span>
+              <strong>Etwas verstehen</strong>
+              <span>Komplexe Themen einfach erklärt</span>
+              <b>↗</b>
+            </button>
+            <button class="suggestion-card" data-prompt="Hilf mir, eine neue Projektidee zu entwickeln.">
+              <span class="suggestion-icon project">⌘</span>
+              <strong>Ideen entwickeln</strong>
+              <span>Neue Projekte und Konzepte planen</span>
+              <b>↗</b>
+            </button>
+            <button class="suggestion-card" data-prompt="Recherchiere aktuelle Informationen im Internet und nenne deine Quellen.">
+              <span class="suggestion-icon research">⌕</span>
+              <strong>Im Internet suchen</strong>
+              <span>Informationen und Quellen finden</span>
+              <b>↗</b>
+            </button>
+            <button class="suggestion-card" data-prompt="Schreibe einen sauberen und gut erklärten Code für folgende Aufgabe: ">
+              <span class="suggestion-icon code">‹/›</span>
+              <strong>Code erstellen</strong>
+              <span>Programmieren und Probleme lösen</span>
+              <b>↗</b>
+            </button>
+          </div>
+        </div>
 
-                <div class="page-title">
-                    <strong>FoxAI</strong>
-                    <span class="status-dot"></span>
-                </div>
+        <div class="chat" id="chat"></div>
+      </section>
+
+      <footer class="composer-area">
+        <div class="composer-wrap">
+          <div class="composer">
+            <textarea id="message" rows="1" placeholder="Schreibe eine Nachricht an FoxAI …"></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-hint"><span class="spark">✳</span> FoxAI kann Fehler machen. Prüfe wichtige Informationen.</div>
+              <button id="send" class="send-button" aria-label="Nachricht senden"><span>↑</span></button>
             </div>
-
-            <div class="topbar-right">
-                <span class="model-label">KI-Assistent</span>
-                <div class="topbar-avatar">F</div>
-            </div>
-
-        </header>
-
-        <section id="chat" class="chat">
-
-            <div id="welcome" class="welcome">
-
-                <div class="welcome-brand">
-                    <div class="welcome-symbol">F</div>
-                    <span>DEIN KI-ASSISTENT</span>
-                </div>
-
-                <h1>Was kann ich für dich tun?</h1>
-
-                <p class="welcome-description">
-                    Ich bin FoxAI. Ich unterstütze dich bei Fragen,
-                    Ideen, Wissen und Projekten.
-                </p>
-
-                <div class="welcome-cards">
-
-                    <button class="suggestion" data-prompt="Erkläre mir ein interessantes technisches Thema.">
-                        <span class="suggestion-icon">⌘</span>
-                        <strong>Technik & Wissen</strong>
-                        <small>Entdecke neue Themen und lerne dazu.</small>
-                    </button>
-
-                    <button class="suggestion" data-prompt="Recherchiere aktuelle Nachrichten aus der Technikwelt.">
-                        <span class="suggestion-icon">◎</span>
-                        <strong>Internetrecherche</strong>
-                        <small>Finde Informationen und vergleiche Quellen.</small>
-                    </button>
-
-                    <button class="suggestion" data-prompt="Hilf mir, eine neue Software-Idee zu entwickeln.">
-                        <span class="suggestion-icon">✳</span>
-                        <strong>Projekte entwickeln</strong>
-                        <small>Plane Ideen und entwickle Lösungen.</small>
-                    </button>
-
-                    <button class="suggestion" data-prompt="Schreibe eine spannende Geschichte.">
-                        <span class="suggestion-icon">✎</span>
-                        <strong>Kreativität</strong>
-                        <small>Schreibe Texte und entwickle Geschichten.</small>
-                    </button>
-
-                </div>
-
-                <div class="welcome-footer">
-                    Entwickelt von <strong>Byteon</strong>
-                </div>
-
-            </div>
-
-        </section>
-
-        <footer class="composer-area">
-
-            <div class="composer">
-
-                <textarea
-                    id="message"
-                    rows="1"
-                    placeholder="Nachricht an FoxAI..."
-                    aria-label="Nachricht an FoxAI"
-                ></textarea>
-
-                <button id="send" class="send-button" aria-label="Senden">
-                    ↑
-                </button>
-
-            </div>
-
-            <div class="composer-disclaimer">
-                FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
-            </div>
-
-        </footer>
-
+          </div>
+          <div class="footer-caption">FOXAI <span>·</span> ENTWICKELT VON BYTEON</div>
+        </div>
+      </footer>
     </main>
+  </div>
 
-</div>
-
-<script>
-document.querySelectorAll(".suggestion").forEach(button => {
-    button.addEventListener("click", () => {
+  <script src="script.js"></script>
+  <script>
+    document.querySelectorAll("[data-prompt]").forEach(button => {
+      button.addEventListener("click", () => {
         const input = document.getElementById("message");
         input.value = button.dataset.prompt;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
         input.focus();
+      });
     });
-});
 
-const menuToggle = document.getElementById("menu-toggle");
-const sidebar = document.getElementById("sidebar");
-
-menuToggle.addEventListener("click", () => {
-    sidebar.classList.toggle("open");
-});
-</script>
-
-<script src="./script.js"></script>
+    document.getElementById("menu-toggle").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("sidebar-open");
+    });
+  </script>
 </body>
 </html>
