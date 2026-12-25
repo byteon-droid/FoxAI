@@ -1,1 +1,49 @@
 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoxAI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app">
+        <aside class="sidebar">
+            <h2>FoxAI</h2>
+            <button id="new-chat">+ Neuer Chat</button>
+            <div class="chat-history" id="chat-history">
+            </div>
+            <div class="sidebar-bottom">
+                <button id="settings">Einstellungen</button>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <span>FoxAI</span>
+                <button id="profile">Profil</button>
+            </header>
+
+            <section class="chat" id="chat">
+                <div class="welcome">
+                    <h1>Willkommen bei FoxAI</h1>
+                    <p>Was möchtest du heute wissen?</p>
+                </div>
+            </section>
+
+            <footer class="input-area">
+                <div class="input-box">
+                    <textarea id="message" placeholder="Schreibe eine Nachricht..." rows="1"></textarea>
+                    <button id="send">↑</button>
+                </div>
+                <p>FoxAI kann Fehler machen. Überprüfe wichtige Informationen.</p>
+            </footer>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+
