@@ -4,127 +4,146 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#212121">
+    <meta name="theme-color" content="#202124">
+
     <title>FoxAI</title>
+    <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
+
     <link rel="stylesheet" href="style.css">
 
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
 </head>
 <body>
+
 <div class="app">
 
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
-            <div class="sidebar-brand">
-                <span class="brand-mark">f</span>
-                <span class="brand-name">FoxAI</span>
-            </div>
-            <button class="icon-button" id="menu-toggle" title="Seitenleiste schließen">
-                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
-            </button>
+            <a class="brand" href="#" aria-label="FoxAI Startseite">
+                <span class="brand-icon">F</span>
+                <span>FoxAI</span>
+            </a>
+
+            <button class="icon-button mobile-close" id="close-sidebar"
+                    aria-label="Menü schließen">×</button>
         </div>
 
-        <button class="new-chat" id="new-chat">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Neuer Chat</span>
-        </button>
+        <div class="sidebar-actions">
+            <button class="sidebar-button primary-button" id="new-chat">
+                <span class="button-symbol">＋</span>
+                <span>Neuer Chat</span>
+            </button>
 
-        <label class="search-box">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
-            <input id="chat-search" type="search" placeholder="Chats durchsuchen">
-        </label>
+            <div class="search-wrapper">
+                <span class="search-symbol">⌕</span>
+                <input
+                    type="search"
+                    id="chat-search"
+                    placeholder="Chats durchsuchen"
+                    autocomplete="off"
+                    aria-label="Chats durchsuchen"
+                >
+            </div>
+        </div>
 
         <div class="history-area">
-            <div class="section-label">Deine Chats</div>
+            <div class="history-heading">Deine Chats</div>
             <div id="chat-history" class="chat-history"></div>
         </div>
 
-        <div class="sidebar-footer">
-            <button class="settings-button" id="settings">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.1-1.7 1.7-1.2-1.2a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v1.7h-2.4v-1.7a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-1.2 1.2-1.7-1.7 1.2-1.2a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5v-2.4h1.7a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L6.7 7.6l1.7-1.7 1.2 1.2a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V4.2h2.4v1.7a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3L19 5.9l1.7 1.7-1.2 1.2a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h1.7v2.4h-1.7a1.7 1.7 0 0 0-1.3.9Z"/></svg>
+        <div class="sidebar-bottom">
+            <button class="sidebar-button settings-button" id="settings-button">
+                <span class="button-symbol">⚙</span>
                 <span>Einstellungen</span>
             </button>
 
             <div class="account">
-                <div class="account-avatar">B</div>
-                <div class="account-details">
-                    <strong>Byteon</strong>
-                    <span>by Byteon</span>
+                <div class="account-avatar">U</div>
+                <div class="account-info">
+                    <span class="account-name">Benutzer</span>
+                    <span class="account-description">Dein Konto</span>
                 </div>
+                <span class="account-menu">•••</span>
             </div>
+
+            <div class="manufacturer">FoxAI <span>·</span> by Byteon</div>
         </div>
     </aside>
+
+    <div class="mobile-overlay" id="mobile-overlay"></div>
 
     <main class="main">
         <header class="topbar">
             <div class="topbar-left">
-                <button class="icon-button mobile-menu" id="mobile-menu" title="Menü öffnen">
-                    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-                </button>
+                <button class="icon-button menu-button" id="open-sidebar"
+                        aria-label="Menü öffnen">☰</button>
                 <span class="topbar-title">FoxAI</span>
+            </div>
+
+            <div class="topbar-right">
+                <span class="status-indicator"></span>
+                <span class="status-label">Online</span>
             </div>
         </header>
 
-        <section class="conversation-area">
-            <div id="welcome" class="welcome">
-                <div class="welcome-mark">f</div>
-                <h1>Womit kann ich dir helfen?</h1>
-            </div>
-
-            <div id="chat" class="chat"></div>
+        <section class="chat-area">
+            <div class="chat-content" id="chat"></div>
         </section>
 
         <footer class="composer-area">
             <div class="composer">
-                <button class="composer-plus" id="composer-plus" title="Weitere Funktionen" type="button">
-                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-                </button>
+                <textarea
+                    id="message"
+                    rows="1"
+                    placeholder="Nachricht an FoxAI"
+                    aria-label="Nachricht an FoxAI"
+                ></textarea>
 
-                <textarea id="message" rows="1" placeholder="Nachricht an FoxAI"></textarea>
+                <div class="composer-bottom">
+                    <span class="composer-hint">Enter zum Senden · Shift + Enter für neue Zeile</span>
 
-                <button id="send" class="send-button" title="Nachricht senden" type="button">
-                    <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                </button>
+                    <button id="send" class="send-button"
+                            aria-label="Nachricht senden" title="Senden">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 19V5M5 12l7-7 7 7"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
-            <div class="footer-note">FoxAI kann Fehler machen. Überprüfe wichtige Informationen.</div>
+
+            <p class="disclaimer">
+                FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
+            </p>
         </footer>
     </main>
 </div>
 
 <script src="script.js"></script>
+
 <script>
     const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("mobile-overlay");
 
-    document.getElementById("menu-toggle").addEventListener("click", () => {
-        sidebar.classList.toggle("collapsed");
+    document.getElementById("open-sidebar").addEventListener("click", () => {
+        sidebar.classList.add("sidebar-open");
+        overlay.classList.add("overlay-visible");
     });
 
-    document.getElementById("mobile-menu").addEventListener("click", () => {
-        sidebar.classList.toggle("mobile-open");
+    function closeSidebar() {
+        sidebar.classList.remove("sidebar-open");
+        overlay.classList.remove("overlay-visible");
+    }
+
+    document.getElementById("close-sidebar").addEventListener("click", closeSidebar);
+    overlay.addEventListener("click", closeSidebar);
+
+    document.getElementById("chat-history").addEventListener("click", event => {
+        if (event.target.closest("button")) closeSidebar();
     });
 
-    document.getElementById("chat-search").addEventListener("input", event => {
-        const query = event.target.value.toLowerCase().trim();
-
-        document.querySelectorAll("#chat-history > *").forEach(item => {
-            item.hidden = query !== "" && !item.textContent.toLowerCase().includes(query);
-        });
-    });
-
-    const messageInput = document.getElementById("message");
-
-    messageInput.addEventListener("input", () => {
-        messageInput.style.height = "auto";
-        messageInput.style.height = Math.min(messageInput.scrollHeight, 180) + "px";
-    });
-
-    messageInput.addEventListener("keydown", event => {
-        if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            document.getElementById("send").click();
-        }
-    });
+    document.getElementById("new-chat").addEventListener("click", closeSidebar);
 </script>
+
 </body>
 </html>
