@@ -1,4 +1,249 @@
+function openSettings() {
+    document.getElementById("foxai-settings-dialog")?.remove();
 
+    const dialog = document.createElement("dialog");
+    dialog.id = "foxai-settings-dialog";
+    dialog.className = "foxai-settings";
+
+    const sections = [
+        ["general", "Allgemein"],
+        ["personalization", "Personalisierung"],
+        ["ai", "KI"],
+        ["research", "Internet & Recherche"],
+        ["privacy", "Datenschutz"],
+        ["chats", "Chats"],
+        ["account", "Konto"],
+        ["about", "Über FoxAI"]
+    ];
+
+    dialog.innerHTML = `
+        <div class="settings-layout">
+            <aside class="settings-sidebar">
+                <div class="settings-heading">Einstellungen</div>
+                ${sections.map(([id, name], index) => `
+                    <button class="settings-nav ${index === 0 ? "active" : ""}"
+                            data-section="${id}">
+                        ${name}
+                    </button>
+                `).join("")}
+            </aside>
+
+            <main class="settings-main">
+                <button class="settings-close" aria-label="Schließen">×</button>
+                <div id="settings-content"></div>
+            </main>
+        </div>
+    `;
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
+
+    const content = dialog.querySelector("#settings-content");
+
+    const pages = {
+        general: `
+            <h2>Allgemein</h2>
+            <p>Persönliche Grundeinstellungen von FoxAI.</p>
+
+            <label>Schriftgröße</label>
+            <select id="foxai-font-size">
+                <option value="13">Klein</option>
+                <option value="14">Normal</option>
+                <option value="16">Groß</option>
+                <option value="18">Sehr groß</option>
+            </select>
+
+            <label>Nachricht senden mit</label>
+            <select id="foxai-enter-mode">
+                <option value="enter">Enter</option>
+                <option value="ctrl">Strg + Enter</option>
+            </select>
+        `,
+
+        personalization: `
+            <h2>Personalisierung</h2>
+            <p>Lege fest, wie FoxAI mit dir kommuniziert.</p>
+
+            <label>Dein Anzeigename</label>
+            <input id="foxai-username" placeholder="Name">
+
+            <label>Individuelle Anweisungen</label>
+            <textarea id="foxai-instructions"
+                placeholder="Wie soll FoxAI antworten?"></textarea>
+        `,
+
+        ai: `
+            <h2>KI</h2>
+            <p>Informationen über das verwendete KI-Modell.</p>
+
+            <div class="settings-info">
+                <strong>Aktuelles Modell</strong>
+                <span>Qwen – über Groq</span>
+            </div>
+
+            <p class="settings-note">
+                Ein Modellwechsel ist derzeit noch nicht verfügbar.
+            </p>
+        `,
+
+        research: `
+            <h2>Internet & Recherche</h2>
+            <p>Steuere die Internetrecherche von FoxAI.</p>
+
+            <label class="settings-switch">
+                <input type="checkbox" id="foxai-research-enabled">
+                Internetrecherche aktivieren
+            </label>
+
+            <p class="settings-note">
+                Die Recherche wird über Exa bereitgestellt.
+            </p>
+        `,
+
+        privacy: `
+            <h2>Datenschutz</h2>
+            <p>Verwalte deine lokal gespeicherten Daten.</p>
+
+            <button id="foxai-export">Chats exportieren</button>
+            <button id="foxai-delete-chats" class="danger-button">
+                Alle Chats löschen
+            </button>
+        `,
+
+        chats: `
+            <h2>Chats</h2>
+            <p>Verwalte deine Unterhaltungen.</p>
+
+            <div class="settings-info">
+                <strong>Chatverlauf</strong>
+                <span>Lokal im Browser gespeichert</span>
+            </div>
+        `,
+
+        account: `
+            <h2>Konto</h2>
+            <p>Deine lokale Benutzeridentität.</p>
+
+            <label>Anzeigename</label>
+            <input id="foxai-account-name" placeholder="Benutzer">
+            <p class="settings-note">
+                FoxAI besitzt derzeit noch kein eigenes Kontosystem.
+            </p>
+        `,
+
+        about: `
+            <h2>Über FoxAI</h2>
+
+            <div class="settings-info">
+                <strong>FoxAI</strong>
+                <span>Entwickelt von Byteon</span>
+            </div>
+
+            <p>Dein KI-Assistent.</p>
+            <a href="https://github.com/byteon-droid/FoxAI"
+               target="_blank" rel="noopener">
+                GitHub-Projekt öffnen
+            </a>
+        `
+    };
+
+    function showPage(section) {
+        content.innerHTML = pages[section] || pages.general;
+
+        dialog.querySelectorAll(".settings-nav").forEach(button => {
+            button.classList.toggle(
+                "active",
+                button.dataset.section === section
+            );
+        });
+
+        if (section === "general") {
+            document.getElementById("foxai-font-size").value =
+                localStorage.getItem("foxai_font_size") || "14";
+
+            document.getElementById("foxai-enter-mode").value =
+                localStorage.getItem("foxai_enter_mode") || "enter";
+
+            document.getElementById("foxai-font-size").onchange = event => {
+                localStorage.setItem("foxai_font_size", event.target.value);
+                document.documentElement.style.setProperty(
+                    "--chat-font-size",
+                    event.target.value + "px"
+                );
+            };
+
+            document.getElementById("foxai-enter-mode").onchange = event => {
+                localStorage.setItem("foxai_enter_mode", event.target.value);
+            };
+        }
+
+        if (section === "personalization") {
+            document.getElementById("foxai-username").value =
+                localStorage.getItem("foxai_username") || "";
+
+            document.getElementById("foxai-instructions").value =
+                localStorage.getItem("foxai_instructions") || "";
+
+            document.getElementById("foxai-username").onchange = event =>
+                localStorage.setItem("foxai_username", event.target.value);
+
+            document.getElementById("foxai-instructions").onchange = event =>
+                localStorage.setItem("foxai_instructions", event.target.value);
+        }
+
+        if (section === "research") {
+            const toggle = document.getElementById("foxai-research-enabled");
+            toggle.checked =
+                localStorage.getItem("foxai_research_enabled") !== "false";
+
+            toggle.onchange = () =>
+                localStorage.setItem(
+                    "foxai_research_enabled",
+                    String(toggle.checked)
+                );
+        }
+
+        if (section === "privacy") {
+            document.getElementById("foxai-export").onclick = () => {
+                const data = localStorage.getItem("foxai_chats") || "[]";
+                const blob = new Blob([data], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "foxai-chats.json";
+                link.click();
+                URL.revokeObjectURL(url);
+            };
+
+            document.getElementById("foxai-delete-chats").onclick = () => {
+                if (confirm("Wirklich alle Chats löschen?")) {
+                    localStorage.removeItem("foxai_chats");
+                    location.reload();
+                }
+            };
+        }
+
+        if (section === "account") {
+            document.getElementById("foxai-account-name").value =
+                localStorage.getItem("foxai_username") || "";
+
+            document.getElementById("foxai-account-name").onchange = event =>
+                localStorage.setItem("foxai_username", event.target.value);
+        }
+    }
+
+    dialog.querySelectorAll(".settings-nav").forEach(button => {
+        button.onclick = () => showPage(button.dataset.section);
+    });
+
+    dialog.querySelector(".settings-close").onclick = () => dialog.close();
+
+    dialog.onclick = event => {
+        if (event.target === dialog) dialog.close();
+    };
+
+    showPage("general");
+}
 "use strict";
 
 // ==========================================
