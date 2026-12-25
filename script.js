@@ -37,24 +37,21 @@ function createChat() {
 function addMessage(text, sender) {
     const message = document.createElement("div");
 
-    message.style.maxWidth = "800px";
-    message.style.margin = "20px auto";
-    message.style.padding = "15px 20px";
-    message.style.borderRadius = "14px";
-    message.style.whiteSpace = "pre-wrap";
-    message.style.lineHeight = "1.6";
+    message.className = sender === "ai"
+        ? "message ai-message"
+        : "message user-message";
 
-    if (sender === "user") {
-        message.style.background = "#303030";
-        message.style.marginLeft = "auto";
-        message.style.width = "fit-content";
-        message.style.maxWidth = "80%";
+    if (sender === "ai" && window.marked && window.DOMPurify) {
+        message.innerHTML = DOMPurify.sanitize(
+            marked.parse(text, {
+                gfm: true,
+                breaks: true
+            })
+        );
     } else {
-        message.style.background = "transparent";
-        message.style.color = "#f5f5f5";
+        message.textContent = text;
     }
 
-    message.textContent = text;
     chat.appendChild(message);
     chat.scrollTop = chat.scrollHeight;
 
@@ -77,7 +74,10 @@ function renderChat() {
     }
 
     currentChat.messages.forEach(message => {
-        addMessage(message.content, message.role === "user" ? "user" : "ai");
+        addMessage(
+            message.content,
+            message.role === "user" ? "user" : "ai"
+        );
     });
 }
 
@@ -164,7 +164,18 @@ async function sendMessage() {
             throw new Error("Keine Antwort erhalten.");
         }
 
-        loadingMessage.textContent = data.reply;
+        loadingMessage.innerHTML = "";
+
+        if (window.marked && window.DOMPurify) {
+            loadingMessage.innerHTML = DOMPurify.sanitize(
+                marked.parse(data.reply, {
+                    gfm: true,
+                    breaks: true
+                })
+            );
+        } else {
+            loadingMessage.textContent = data.reply;
+        }
 
         currentChat.messages.push({
             role: "assistant",
@@ -198,7 +209,6 @@ messageInput.addEventListener("keydown", event => {
 
 newChatButton.addEventListener("click", createChat);
 
-// Gespeicherte Gespräche beim Start laden
 if (chats.length > 0) {
     activeChatId = chats[0].id;
     renderHistory();
