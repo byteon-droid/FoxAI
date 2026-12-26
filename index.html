@@ -4,13 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b0b0d">
+    <meta name="theme-color" content="#09090b">
 
-    <title>FoxAI</title>
+    <title>FoxAI – by Byteon</title>
     <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
 
-    <link rel="icon" href="favicon.ico">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="./style.css">
 
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
@@ -19,25 +18,22 @@
 <body>
 <div id="app">
 
-    <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
 
         <div class="brand">
-            <div class="brand-icon">✦</div>
+            <div class="brand-icon">F</div>
             <span>FoxAI</span>
         </div>
 
-        <button class="new-chat" id="new-chat">
+        <button id="new-chat" class="new-chat">
             <span>＋ Neuer Chat</span>
         </button>
 
-        <button id="search-chats">
+        <button id="search-chats" class="search-button">
             <span>⌕ Chats durchsuchen</span>
         </button>
 
-        <div class="history-heading">
-            <span>Deine Chats</span>
-        </div>
+        <div class="history-heading">Deine Chats</div>
 
         <div class="chat-history" id="chat-history"></div>
 
@@ -46,14 +42,21 @@
                 <span>⚙ Einstellungen</span>
             </button>
 
+            <div class="account">
+                <div class="account-avatar">U</div>
+                <div class="account-info">
+                    <span class="account-name">Benutzer</span>
+                    <span class="account-label">Dein Konto</span>
+                </div>
+            </div>
+
             <div class="by-byteon">
-                FoxAI <span>by Byteon</span>
+                FoxAI <span>· by Byteon</span>
             </div>
         </div>
 
     </aside>
 
-    <!-- CHAT -->
     <main class="main">
 
         <header class="topbar">
@@ -62,7 +65,8 @@
             </button>
 
             <div class="topbar-title">
-                FoxAI <span class="status-dot"></span>
+                FoxAI
+                <span class="status-dot"></span>
             </div>
 
             <button id="top-settings" class="icon-button" title="Einstellungen">
@@ -73,10 +77,8 @@
         <section class="chat" id="chat">
 
             <div class="welcome" id="welcome">
-                <div class="welcome-logo">✦</div>
-
+                <div class="welcome-logo">F</div>
                 <h1>Was kann ich für dich tun?</h1>
-
                 <p>Frag FoxAI alles, was dich interessiert.</p>
             </div>
 
@@ -84,13 +86,12 @@
 
         </section>
 
-        <!-- INPUT -->
         <div class="composer-area">
 
             <form class="composer" id="chat-form">
 
                 <button type="button" id="plus-button" class="composer-button" title="Weitere Funktionen">
-                    ＋
+                    +
                 </button>
 
                 <textarea
@@ -118,7 +119,6 @@
 
 </div>
 
-<script src="script.js"></script>
-
+<script src="./script.js"></script>
 </body>
 </html>
