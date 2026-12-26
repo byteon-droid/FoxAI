@@ -4,120 +4,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#09090b">
-
-    <title>FoxAI – by Byteon</title>
+    <meta name="theme-color" content="#101010">
+    <title>FoxAI</title>
     <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
 
     <link rel="stylesheet" href="./style.css">
-
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 </head>
-
 <body>
 <div id="app">
 
     <aside class="sidebar" id="sidebar">
-
-        <div class="brand">
-            <div class="brand-icon">F</div>
-            <span>FoxAI</span>
+        <div class="sidebar-header">
+            <a class="brand" href="#" id="brand-home">
+                <span class="brand-mark">F</span>
+                <span>FoxAI</span>
+            </a>
+            <button class="icon-button sidebar-close" id="sidebar-toggle" title="Sidebar schließen">☰</button>
         </div>
 
-        <button id="new-chat" class="new-chat">
-            <span>＋ Neuer Chat</span>
-        </button>
-
-        <button id="search-chats" class="search-button">
-            <span>⌕ Chats durchsuchen</span>
-        </button>
+        <div class="sidebar-tools">
+            <button class="side-button new-chat" id="new-chat">
+                <span class="side-icon">＋</span> Neuer Chat
+            </button>
+            <button class="side-button" id="search-chats">
+                <span class="side-icon">⌕</span> Chats durchsuchen
+            </button>
+            <input id="chat-search" class="chat-search" type="search" placeholder="Chat suchen…" hidden>
+        </div>
 
         <div class="history-heading">Deine Chats</div>
-
         <div class="chat-history" id="chat-history"></div>
 
-        <div class="sidebar-bottom">
-            <button id="settings">
-                <span>⚙ Einstellungen</span>
+        <div class="sidebar-footer">
+            <button class="side-button" id="settings">
+                <span class="side-icon">⚙</span> Einstellungen
             </button>
-
             <div class="account">
-                <div class="account-avatar">U</div>
+                <div class="account-avatar" id="account-avatar">U</div>
                 <div class="account-info">
-                    <span class="account-name">Benutzer</span>
+                    <span class="account-name" id="account-name">Benutzer</span>
                     <span class="account-label">Dein Konto</span>
                 </div>
             </div>
-
-            <div class="by-byteon">
-                FoxAI <span>· by Byteon</span>
-            </div>
+            <div class="by-byteon">FoxAI <span>· by Byteon</span></div>
         </div>
-
     </aside>
 
     <main class="main">
-
         <header class="topbar">
-            <button id="sidebar-toggle" class="icon-button" title="Sidebar ein-/ausblenden">
-                ☰
-            </button>
-
-            <div class="topbar-title">
-                FoxAI
-                <span class="status-dot"></span>
-            </div>
-
-            <button id="top-settings" class="icon-button" title="Einstellungen">
-                ⚙
-            </button>
+            <button class="icon-button" id="open-sidebar" title="Sidebar öffnen">☰</button>
+            <div class="topbar-title">FoxAI</div>
+            <button class="icon-button" id="top-settings" title="Einstellungen">⚙</button>
         </header>
 
         <section class="chat" id="chat">
-
             <div class="welcome" id="welcome">
                 <div class="welcome-logo">F</div>
                 <h1>Was kann ich für dich tun?</h1>
                 <p>Frag FoxAI alles, was dich interessiert.</p>
             </div>
-
             <div class="messages" id="messages"></div>
-
         </section>
 
-        <div class="composer-area">
-
+        <footer class="composer-area">
             <form class="composer" id="chat-form">
-
-                <button type="button" id="plus-button" class="composer-button" title="Weitere Funktionen">
-                    +
-                </button>
-
-                <textarea
-                    id="message"
-                    name="message"
-                    rows="1"
-                    placeholder="Nachricht an FoxAI"
-                    autocomplete="off"
-                    required
-                ></textarea>
-
-                <button type="submit" id="send" title="Nachricht senden">
-                    ↑
-                </button>
-
+                <button type="button" class="composer-plus" id="plus-button" title="Mehr">＋</button>
+                <textarea id="message" rows="1" placeholder="Nachricht an FoxAI…" autocomplete="off"></textarea>
+                <button type="submit" id="send" title="Senden">↑</button>
             </form>
-
-            <div class="composer-footer">
-                FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
-            </div>
-
-        </div>
-
+            <div class="composer-footer">FoxAI kann Fehler machen. Überprüfe wichtige Informationen.</div>
+        </footer>
     </main>
-
 </div>
+
+<div class="mobile-backdrop" id="mobile-backdrop"></div>
+<div id="toast" class="toast"></div>
 
 <script src="./script.js"></script>
 </body>
