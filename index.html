@@ -1,232 +1,19 @@
-```html
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080808">
-
-    <title>FoxAI</title>
-    <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
-
-    <!-- CSS mit Cache-Version -->
-    <link rel="stylesheet" href="./style.css?v=041">
-
-    <!-- Markdown -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-    <!-- Sicherheit -->
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
-</head>
-
-<body>
-
-<div id="app">
-
-    <!-- SIDEBAR -->
-    <aside class="sidebar" id="sidebar">
-
-        <div class="sidebar-header">
-
-            <a class="brand" href="#" id="brand-home">
-                <span class="brand-mark">F</span>
-                <span>FoxAI</span>
-            </a>
-
-            <button
-                class="icon-button sidebar-close"
-                id="sidebar-toggle"
-                title="Sidebar schließen">
-                ☰
-            </button>
-
-        </div>
-
-        <!-- SIDEBAR TOOLS -->
-        <div class="sidebar-tools">
-
-            <button class="side-button new-chat" id="new-chat">
-                <span class="side-icon">＋</span>
-                Neuer Chat
-            </button>
-
-            <button class="side-button" id="search-chats">
-                <span class="side-icon">⌕</span>
-                Chats durchsuchen
-            </button>
-
-            <input
-                id="chat-search"
-                class="chat-search"
-                type="search"
-                placeholder="Chat suchen…"
-                hidden>
-
-        </div>
-
-        <!-- CHAT HISTORY -->
-        <div class="history-heading">
-            Deine Chats
-        </div>
-
-        <div class="chat-history" id="chat-history"></div>
-
-        <!-- SIDEBAR FOOTER -->
-        <div class="sidebar-footer">
-
-            <button class="side-button" id="settings">
-                <span class="side-icon">⚙</span>
-                Einstellungen
-            </button>
-
-            <div class="account">
-
-                <div class="account-avatar" id="account-avatar">
-                    U
-                </div>
-
-                <div class="account-info">
-
-                    <span class="account-name" id="account-name">
-                        Benutzer
-                    </span>
-
-                    <span class="account-label">
-                        Dein Konto
-                    </span>
-
-                </div>
-
-            </div>
-
-            <div class="by-byteon">
-                FoxAI <span>· by Byteon</span>
-            </div>
-
-        </div>
-
-    </aside>
-
-
-    <!-- MAIN CONTENT -->
-    <main class="main">
-
-        <!-- TOPBAR -->
-        <header class="topbar">
-
-            <button
-                class="icon-button"
-                id="open-sidebar"
-                title="Sidebar öffnen">
-                ☰
-            </button>
-
-            <div class="topbar-title">
-                FoxAI
-            </div>
-
-            <button
-                class="icon-button"
-                id="top-settings"
-                title="Einstellungen">
-                ⚙
-            </button>
-
-        </header>
-
-
-        <!-- CHAT -->
-        <section class="chat" id="chat">
-
-            <!-- WELCOME SCREEN -->
-            <div class="welcome" id="welcome">
-
-                <div class="welcome-logo">
-                    F
-                </div>
-
-                <h1>
-                    Was kann ich für dich tun?
-                </h1>
-
-                <p>
-                    Frag FoxAI alles, was dich interessiert.
-                </p>
-
-            </div>
-
-            <!-- MESSAGES -->
-            <div class="messages" id="messages"></div>
-
-        </section>
-
-
-        <!-- MESSAGE COMPOSER -->
-        <footer class="composer-area">
-
-            <form class="composer" id="chat-form">
-
-                <button
-                    type="button"
-                    class="composer-plus"
-                    id="plus-button"
-                    title="Mehr">
-                    ＋
-                </button>
-
-                <textarea
-                    id="message"
-                    rows="1"
-                    placeholder="Nachricht an FoxAI…"
-                    autocomplete="off">
-                </textarea>
-
-                <button
-                    type="submit"
-                    id="send"
-                    title="Senden">
-                    ↑
-                </button>
-
-            </form>
-
-            <div class="composer-footer">
-                FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
-            </div>
-
-        </footer>
-
-    </main>
-
-</div>
-
-
-<!-- MOBILE BACKDROP -->
-<div class="mobile-backdrop" id="mobile-backdrop"></div>
-
-<!-- TOAST NOTIFICATIONS -->
-<div id="toast" class="toast"></div>
-
-
-<!-- FOXAI JAVASCRIPT -->
-<script src="./script.js?v=040"></script>
-
-</body>
-</html>
-```
 <!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#101010">
+
     <title>FoxAI</title>
     <meta name="description" content="FoxAI – Dein KI-Assistent von Byteon.">
 
     <link rel="stylesheet" href="./style.css">
+
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 </head>
+
 <body>
 <div id="app">
 
@@ -236,6 +23,7 @@
                 <span class="brand-mark">F</span>
                 <span>FoxAI</span>
             </a>
+
             <button class="icon-button sidebar-close" id="sidebar-toggle" title="Sidebar schließen">☰</button>
         </div>
 
@@ -243,9 +31,11 @@
             <button class="side-button new-chat" id="new-chat">
                 <span class="side-icon">＋</span> Neuer Chat
             </button>
+
             <button class="side-button" id="search-chats">
                 <span class="side-icon">⌕</span> Chats durchsuchen
             </button>
+
             <input id="chat-search" class="chat-search" type="search" placeholder="Chat suchen…" hidden>
         </div>
 
@@ -256,13 +46,16 @@
             <button class="side-button" id="settings">
                 <span class="side-icon">⚙</span> Einstellungen
             </button>
+
             <div class="account">
                 <div class="account-avatar" id="account-avatar">U</div>
+
                 <div class="account-info">
                     <span class="account-name" id="account-name">Benutzer</span>
                     <span class="account-label">Dein Konto</span>
                 </div>
             </div>
+
             <div class="by-byteon">FoxAI <span>· by Byteon</span></div>
         </div>
     </aside>
@@ -280,16 +73,26 @@
                 <h1>Was kann ich für dich tun?</h1>
                 <p>Frag FoxAI alles, was dich interessiert.</p>
             </div>
+
             <div class="messages" id="messages"></div>
         </section>
 
         <footer class="composer-area">
             <form class="composer" id="chat-form">
                 <button type="button" class="composer-plus" id="plus-button" title="Mehr">＋</button>
-                <textarea id="message" rows="1" placeholder="Nachricht an FoxAI…" autocomplete="off"></textarea>
+
+                <textarea
+                    id="message"
+                    rows="1"
+                    placeholder="Nachricht an FoxAI…"
+                    autocomplete="off"></textarea>
+
                 <button type="submit" id="send" title="Senden">↑</button>
             </form>
-            <div class="composer-footer">FoxAI kann Fehler machen. Überprüfe wichtige Informationen.</div>
+
+            <div class="composer-footer">
+                FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
+            </div>
         </footer>
     </main>
 </div>
