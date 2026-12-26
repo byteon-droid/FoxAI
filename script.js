@@ -1,8 +1,7 @@
-
 "use strict";
 
 /* =========================================
-   FOXAI – MAIN SCRIPT v0.3.1
+   FOXAI – MAIN SCRIPT v0.4.0
    ========================================= */
 
 const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
@@ -14,6 +13,7 @@ const $ = id => document.getElementById(id);
 let chats = [];
 let activeChatId = null;
 let isSending = false;
+let activeRequestController = null;
 let toastTimer = null;
 
 const defaults = {
@@ -96,7 +96,9 @@ function savePreferences() {
 
     const name = preferences.username || "Benutzer";
 
-    if ($("account-name")) $("account-name").textContent = name;
+    if ($("account-name")) {
+        $("account-name").textContent = name;
+    }
 
     if ($("account-avatar")) {
         $("account-avatar").textContent = name.charAt(0).toUpperCase();
@@ -137,6 +139,7 @@ function loadChats() {
         chat.title = chat.title || "Neuer Chat";
         chat.created = chat.created || Date.now();
         chat.updated = chat.updated || chat.created;
+
         chat.messages = chat.messages.filter(message =>
             message &&
             ["user", "assistant"].includes(message.role) &&
@@ -379,7 +382,9 @@ function renderChat() {
         return;
     }
 
-    if (welcome) welcome.hidden = chat.messages.length > 0;
+    if (welcome) {
+        welcome.hidden = chat.messages.length > 0;
+    }
 
     chat.messages.forEach(message => {
         const wrapper = document.createElement("div");
@@ -436,7 +441,9 @@ function renderChat() {
         messagesBox.appendChild(wrapper);
     });
 
-    if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+    if (chatBox) {
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
 }
 
 /* =========================================
@@ -503,12 +510,24 @@ function showLoading() {
     const messages = $("messages");
     if (!messages) return;
 
+    removeLoading();
+
     const loading = document.createElement("div");
 
     loading.className = "message assistant loading-message";
     loading.id = "loading-message";
-    loading.textContent = "FoxAI denkt nach …";
 
+    const label = document.createElement("span");
+    label.textContent = "FoxAI denkt nach";
+
+    const dots = document.createElement("span");
+    dots.className = "loading-dots";
+
+    for (let i = 0; i < 3; i++) {
+        dots.appendChild(document.createElement("span"));
+    }
+
+    loading.append(label, dots);
     messages.appendChild(loading);
 
     const chat = $("chat");
@@ -520,11 +539,35 @@ function removeLoading() {
 }
 
 /* =========================================
+   SEND BUTTON
+   ========================================= */
+
+function setSendButtonSending(sending) {
+    const button = $("send");
+    if (!button) return;
+
+    button.disabled = false;
+    button.textContent = sending ? "×" : "↑";
+    button.title = sending ? "Antwort abbrechen" : "Nachricht senden";
+    button.setAttribute(
+        "aria-label",
+        sending ? "Antwort abbrechen" : "Nachricht senden"
+    );
+
+    button.classList.toggle("stop-button", sending);
+}
+
+/* =========================================
    SEND MESSAGE
    ========================================= */
 
 async function sendMessage(text) {
-    if (!text || !text.trim() || isSending) return;
+    if (isSending) {
+        activeRequestController?.abort();
+        return;
+    }
+
+    if (!text || !text.trim()) return;
 
     const chat = activeChat();
     if (!chat) return;
@@ -556,15 +599,18 @@ async function sendMessage(text) {
     renderChat();
 
     isSending = true;
+    activeRequestController = new AbortController();
 
-    const sendButton = $("send");
+    const controller = activeRequestController;
+    let timedOut = false;
 
-    if (sendButton) {
-        sendButton.disabled = true;
-        sendButton.textContent = "…";
-    }
-
+    setSendButtonSending(true);
     showLoading();
+
+    const timeout = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, 60000);
 
     try {
         const requestMessages = chat.messages.slice(-40);
@@ -583,6 +629,7 @@ async function sendMessage(text) {
             headers: {
                 "Content-Type": "application/json"
             },
+            signal: controller.signal,
             body: JSON.stringify({
                 messages: requestMessages,
                 search: isResearchRequest(userMessage)
@@ -615,22 +662,30 @@ async function sendMessage(text) {
     } catch (error) {
         console.error("FoxAI Anfrage:", error);
 
-        chat.messages.push({
-            role: "assistant",
-            content:
-                "Die Verbindung zu FoxAI ist fehlgeschlagen.\n\n" +
-                "**Fehler:** " + error.message
-        });
+        if (error.name === "AbortError") {
+            if (timedOut) {
+                showToast("Zeitüberschreitung: FoxAI hat zu lange gebraucht.");
+            } else {
+                showToast("Antwort wurde abgebrochen.");
+            }
+        } else {
+            chat.messages.push({
+                role: "assistant",
+                content:
+                    "Die Verbindung zu FoxAI ist fehlgeschlagen.\n\n" +
+                    "**Fehler:** " + error.message
+            });
+        }
 
     } finally {
+        clearTimeout(timeout);
+
         removeLoading();
 
         isSending = false;
+        activeRequestController = null;
 
-        if (sendButton) {
-            sendButton.disabled = false;
-            sendButton.textContent = "↑";
-        }
+        setSendButtonSending(false);
 
         chat.updated = Date.now();
 
@@ -668,7 +723,7 @@ function exportChats() {
 }
 
 /* =========================================
-   SETTINGS v0.3.1
+   SETTINGS v0.4.0
    ========================================= */
 
 function openSettings() {
@@ -887,7 +942,7 @@ function openSettings() {
                 </div>
 
                 ${settingRow("Version", "Aktuelle Entwicklungsfassung.", `
-                    <span class="settings-value">v0.3.1</span>
+                    <span class="settings-value">v0.4.0</span>
                 `)}
 
                 ${settingRow("Website", "FoxAI wird über GitHub Pages bereitgestellt.", `
@@ -977,6 +1032,7 @@ function openSettings() {
         });
 
         dialog.querySelector("#settings-close").addEventListener("click", () => dialog.close());
+
         dialog.querySelector("#settings-cancel").addEventListener("click", () => dialog.close());
 
         dialog.querySelector("#settings-save").addEventListener("click", () => {
@@ -1004,20 +1060,24 @@ function openSettings() {
         });
 
         const exportButton = dialog.querySelector("#export-chats");
+
         if (exportButton) {
             exportButton.addEventListener("click", exportChats);
         }
 
         const deleteButton = dialog.querySelector("#delete-all-chats");
+
         if (deleteButton) {
             deleteButton.addEventListener("click", () => {
                 if (!confirm("Wirklich alle Chats löschen?")) return;
 
                 chats = [];
                 activeChatId = null;
+
                 localStorage.removeItem(STORAGE_KEY);
 
                 createChat();
+
                 showToast("Alle Chats wurden gelöscht");
                 dialog.close();
             });
@@ -1027,12 +1087,18 @@ function openSettings() {
             searchQuery = event.target.value.toLowerCase().trim();
 
             const matching = categories.filter(category => {
-                const text = (category.name + " " + category.description).toLowerCase();
+                const text = (
+                    category.name + " " + category.description
+                ).toLowerCase();
+
                 return text.includes(searchQuery);
             });
 
             dialog.querySelectorAll(".settings-nav-item").forEach(button => {
-                const category = categories.find(c => c.name === button.dataset.category);
+                const category = categories.find(
+                    c => c.name === button.dataset.category
+                );
+
                 button.hidden = !!searchQuery && !matching.includes(category);
             });
 
@@ -1049,7 +1115,9 @@ function openSettings() {
 
     render();
 
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+        dialog.showModal();
+    }
 }
 
 /* =========================================
@@ -1110,6 +1178,12 @@ $("plus-button")?.addEventListener("click", () => {
 
 $("chat-form")?.addEventListener("submit", event => {
     event.preventDefault();
+
+    if (isSending) {
+        activeRequestController?.abort();
+        return;
+    }
+
     sendMessage($("message")?.value || "");
 });
 
