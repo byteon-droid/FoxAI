@@ -2,7 +2,7 @@
 "use strict";
 
 /* =========================================
-   FOXAI – MAIN SCRIPT
+   FOXAI – MAIN SCRIPT v0.2.1
    ========================================= */
 
 const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
@@ -37,15 +37,69 @@ try {
 }
 
 /* =========================================
+   HELPERS
+   ========================================= */
+
+function createId() {
+    return window.crypto?.randomUUID
+        ? window.crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+function formatDate(timestamp) {
+    const date = new Date(timestamp || Date.now());
+    const today = new Date();
+    const yesterday = new Date();
+
+    yesterday.setDate(today.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) {
+        return "Heute";
+    }
+
+    if (date.toDateString() === yesterday.toDateString()) {
+        return "Gestern";
+    }
+
+    return date.toLocaleDateString("de-DE", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+    });
+}
+
+function getChatDate(chat) {
+    return chat.updated || chat.created || Date.now();
+}
+
+/* =========================================
    PREFERENCES
    ========================================= */
 
 function savePreferences() {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
+    try {
+        localStorage.setItem(
+            PREFS_KEY,
+            JSON.stringify(preferences)
+        );
+    } catch (error) {
+        console.error("FoxAI: Einstellungen konnten nicht gespeichert werden.", error);
+        showToast("Einstellungen konnten nicht gespeichert werden.");
+    }
 
     document.documentElement.style.setProperty(
         "--chat-font-size",
-        preferences.fontSize + "px"
+        (preferences.fontSize || "14") + "px"
     );
 
     const name = preferences.username || "Benutzer";
@@ -67,19 +121,42 @@ function savePreferences() {
 function saveChats() {
     if (!preferences.saveChats) return;
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+    try {
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(chats)
+        );
+    } catch (error) {
+        console.error("FoxAI: Chats konnten nicht gespeichert werden.", error);
+        showToast("Chat-Speicherung fehlgeschlagen.");
+    }
 }
 
 function loadChats() {
     try {
-        chats = JSON.parse(
+        const stored = JSON.parse(
             localStorage.getItem(STORAGE_KEY) || "[]"
         );
 
-        if (!Array.isArray(chats)) chats = [];
+        chats = Array.isArray(stored)
+            ? stored.filter(chat =>
+                chat &&
+                typeof chat.id === "string" &&
+                Array.isArray(chat.messages)
+            )
+            : [];
+
     } catch {
         chats = [];
     }
+
+    chats.forEach(chat => {
+        chat.title = chat.title || "Neuer Chat";
+        chat.created = chat.created || Date.now();
+        chat.updated = chat.updated || chat.created;
+    });
+
+    chats.sort((a, b) => getChatDate(b) - getChatDate(a));
 
     if (chats.length === 0) {
         createChat();
@@ -101,13 +178,17 @@ function activeChat() {
    ========================================= */
 
 function createChat() {
+    if (isSending) {
+        showToast("Bitte warte, bis FoxAI fertig ist.");
+        return;
+    }
+
     const chat = {
-        id: crypto.randomUUID
-            ? crypto.randomUUID()
-            : String(Date.now()),
+        id: createId(),
         title: "Neuer Chat",
         messages: [],
-        created: Date.now()
+        created: Date.now(),
+        updated: Date.now()
     };
 
     chats.unshift(chat);
@@ -121,10 +202,16 @@ function createChat() {
 }
 
 function selectChat(id) {
+    if (!chats.some(chat => chat.id === id)) return;
+
     activeChatId = id;
 
     renderHistory();
     renderChat();
+
+    if (window.innerWidth <= 700) {
+        document.body.classList.remove("mobile-sidebar-open");
+    }
 }
 
 function renameChat(id) {
@@ -135,10 +222,20 @@ function renameChat(id) {
 
     if (name === null) return;
 
-    chat.title = name.trim() || "Neuer Chat";
+    const cleaned = name.trim();
+
+    if (!cleaned) {
+        showToast("Der Chatname darf nicht leer sein.");
+        return;
+    }
+
+    chat.title = cleaned.slice(0, 80);
+    chat.updated = Date.now();
 
     saveChats();
     renderHistory();
+
+    showToast("Chat umbenannt");
 }
 
 function deleteChat(id) {
@@ -162,6 +259,8 @@ function deleteChat(id) {
     saveChats();
     renderHistory();
     renderChat();
+
+    showToast("Chat gelöscht");
 }
 
 /* =========================================
@@ -174,16 +273,33 @@ function renderHistory(filter = "") {
 
     history.innerHTML = "";
 
-    const query = filter.toLowerCase();
+    const query = filter.toLowerCase().trim();
 
-    chats.forEach(chat => {
+    const sortedChats = [...chats].sort(
+        (a, b) => getChatDate(b) - getChatDate(a)
+    );
+
+    let lastGroup = "";
+
+    sortedChats.forEach(chat => {
         const matches =
             chat.title.toLowerCase().includes(query) ||
             chat.messages.some(message =>
-                String(message.content).toLowerCase().includes(query)
+                String(message.content || "").toLowerCase().includes(query)
             );
 
         if (!matches) return;
+
+        const group = formatDate(getChatDate(chat));
+
+        if (group !== lastGroup) {
+            const heading = document.createElement("div");
+            heading.className = "history-date";
+            heading.textContent = group;
+            history.appendChild(heading);
+
+            lastGroup = group;
+        }
 
         const row = document.createElement("div");
 
@@ -224,6 +340,16 @@ function renderHistory(filter = "") {
         row.append(title, rename, remove);
         history.appendChild(row);
     });
+
+    if (!history.children.length) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = query
+            ? "Keine passenden Chats gefunden."
+            : "Noch keine Chats vorhanden.";
+
+        history.appendChild(empty);
+    }
 }
 
 /* =========================================
@@ -231,12 +357,18 @@ function renderHistory(filter = "") {
    ========================================= */
 
 function renderMarkdown(text) {
-    const html = window.marked
-        ? marked.parse(text || "")
-        : String(text || "").replace(/\n/g, "<br>");
+    let html;
+
+    try {
+        html = window.marked
+            ? window.marked.parse(text || "")
+            : escapeHTML(text).replace(/\n/g, "<br>");
+    } catch {
+        html = escapeHTML(text).replace(/\n/g, "<br>");
+    }
 
     return window.DOMPurify
-        ? DOMPurify.sanitize(html)
+        ? window.DOMPurify.sanitize(html)
         : html;
 }
 
@@ -295,18 +427,30 @@ function renderChat() {
             message.sources.forEach(source => {
                 if (!source.url) return;
 
-                const link = document.createElement("a");
+                try {
+                    const url = new URL(source.url);
 
-                link.className = "source-link";
-                link.href = source.url;
-                link.target = "_blank";
-                link.rel = "noopener noreferrer";
-                link.textContent = source.title || source.url;
+                    if (!["http:", "https:"].includes(url.protocol)) {
+                        return;
+                    }
 
-                sources.appendChild(link);
+                    const link = document.createElement("a");
+
+                    link.className = "source-link";
+                    link.href = url.href;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = source.title || url.hostname;
+
+                    sources.appendChild(link);
+                } catch {
+                    return;
+                }
             });
 
-            wrapper.appendChild(sources);
+            if (sources.children.length > 1) {
+                wrapper.appendChild(sources);
+            }
         }
 
         messagesBox.appendChild(wrapper);
@@ -327,10 +471,12 @@ function isResearchRequest(text) {
     const terms = [
         "recherchiere",
         "recherche",
+        "recherchieren",
         "internet",
         "websuche",
         "aktuell",
         "aktuelle",
+        "aktuelles",
         "heute",
         "neueste",
         "nachrichten",
@@ -339,8 +485,14 @@ function isResearchRequest(text) {
         "quellen",
         "online",
         "was ist passiert",
-        "2026",
-        "2025"
+        "stimmt das",
+        "überprüfe",
+        "prüfe",
+        "vergleiche",
+        "suche im internet",
+        "suche online",
+        "recherchiere im internet",
+        "stand heute"
     ];
 
     const lower = text.toLowerCase();
@@ -371,7 +523,7 @@ function showToast(message) {
    ========================================= */
 
 async function sendMessage(text) {
-    if (!text.trim() || isSending) return;
+    if (!text || !text.trim() || isSending) return;
 
     let chat = activeChat();
 
@@ -379,6 +531,8 @@ async function sendMessage(text) {
         createChat();
         chat = activeChat();
     }
+
+    if (!chat) return;
 
     const userMessage = text.trim();
 
@@ -388,13 +542,19 @@ async function sendMessage(text) {
     });
 
     if (chat.title === "Neuer Chat") {
-        chat.title = userMessage.slice(0, 40);
+        chat.title = userMessage.length > 42
+            ? userMessage.slice(0, 42).trim() + "…"
+            : userMessage;
     }
+
+    chat.updated = Date.now();
 
     const input = $("message");
 
-    input.value = "";
-    input.style.height = "auto";
+    if (input) {
+        input.value = "";
+        input.style.height = "auto";
+    }
 
     saveChats();
     renderHistory();
@@ -411,12 +571,15 @@ async function sendMessage(text) {
 
     const loading = document.createElement("div");
 
-    loading.className = "message assistant";
+    loading.className = "message assistant loading-message";
     loading.id = "loading-message";
     loading.textContent = "FoxAI denkt nach …";
 
-    $("messages").appendChild(loading);
-    $("chat").scrollTop = $("chat").scrollHeight;
+    $("messages")?.appendChild(loading);
+
+    if ($("chat")) {
+        $("chat").scrollTop = $("chat").scrollHeight;
+    }
 
     try {
         const requestMessages = chat.messages.slice(-40);
@@ -425,7 +588,7 @@ async function sendMessage(text) {
             requestMessages.unshift({
                 role: "system",
                 content:
-                    "Zusätzliche Nutzeranweisungen: " +
+                    "Zusätzliche Nutzeranweisungen:\n" +
                     preferences.instructions
             });
         }
@@ -442,29 +605,44 @@ async function sendMessage(text) {
         });
 
         if (!response.ok) {
-            throw new Error("Serverfehler " + response.status);
+            let errorMessage = "Serverfehler " + response.status;
+
+            try {
+                const errorData = await response.json();
+
+                if (errorData.error) {
+                    errorMessage = errorData.error;
+                }
+            } catch {
+                // Keine lesbare Fehlermeldung vom Server.
+            }
+
+            throw new Error(errorMessage);
         }
 
         const data = await response.json();
 
-        if (!data.reply) {
-            throw new Error("FoxAI hat keine Antwort erhalten.");
+        if (!data.reply || typeof data.reply !== "string") {
+            throw new Error("FoxAI hat keine gültige Antwort erhalten.");
         }
 
         chat.messages.push({
             role: "assistant",
             content: data.reply,
             searched: data.searched || false,
-            sources: data.sources || []
+            sources: Array.isArray(data.sources) ? data.sources : []
         });
 
     } catch (error) {
+        console.error("FoxAI Anfrage fehlgeschlagen:", error);
+
         chat.messages.push({
             role: "assistant",
             content:
                 "Die Verbindung zu FoxAI ist fehlgeschlagen.\n\n" +
-                "Fehler: " + error.message
+                "**Fehler:** " + error.message
         });
+
     } finally {
         isSending = false;
 
@@ -473,9 +651,13 @@ async function sendMessage(text) {
             sendButton.textContent = "↑";
         }
 
+        chat.updated = Date.now();
+
         saveChats();
         renderHistory();
         renderChat();
+
+        $("message")?.focus();
     }
 }
 
@@ -496,13 +678,13 @@ function exportChats() {
     link.download = "FoxAI-Chats.json";
     link.click();
 
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     showToast("Chat-Export erstellt");
 }
 
 /* =========================================
-   SETTINGS 2.0
+   SETTINGS 2.1
    ========================================= */
 
 function openSettings() {
@@ -515,6 +697,9 @@ function openSettings() {
     }
 
     let activeTab = "Allgemein";
+    let searchQuery = "";
+
+    const draft = { ...preferences };
 
     const categories = [
         {
@@ -571,6 +756,22 @@ function openSettings() {
         `;
     }
 
+    function collectDraft() {
+        const font = dialog.querySelector("#pref-font");
+        const enter = dialog.querySelector("#pref-enter");
+        const name = dialog.querySelector("#pref-name");
+        const instructions = dialog.querySelector("#pref-instructions");
+        const research = dialog.querySelector("#pref-research");
+        const saveToggle = dialog.querySelector("#pref-save-chats");
+
+        if (font) draft.fontSize = font.value;
+        if (enter) draft.enterMode = enter.value;
+        if (name) draft.username = name.value;
+        if (instructions) draft.instructions = instructions.value;
+        if (research) draft.research = research.checked;
+        if (saveToggle) draft.saveChats = saveToggle.checked;
+    }
+
     function renderContent() {
         let content = "";
 
@@ -601,7 +802,7 @@ function openSettings() {
 
                 ${settingRow(
                     "Enter-Taste",
-                    "Legt fest, wie du Nachrichten sendest.",
+                    "Lege fest, wie du Nachrichten sendest.",
                     `
                     <select id="pref-enter">
                         <option value="enter">Enter zum Senden</option>
@@ -780,7 +981,7 @@ function openSettings() {
                 ${settingRow(
                     "Version",
                     "Aktuelle Entwicklungsfassung.",
-                    `<span class="settings-value">Development</span>`
+                    `<span class="settings-value">v0.2.1</span>`
                 )}
 
                 ${settingRow(
@@ -814,7 +1015,8 @@ function openSettings() {
             <div class="settings-search-wrap">
                 <span>⌕</span>
                 <input type="search" id="settings-search"
-                    placeholder="Einstellungen durchsuchen…">
+                    placeholder="Einstellungen durchsuchen…"
+                    value="${escapeHTML(searchQuery)}">
             </div>
 
             <div class="settings-layout">
@@ -853,30 +1055,31 @@ function openSettings() {
             </div>
         `;
 
+        const font = dialog.querySelector("#pref-font");
+        if (font) font.value = draft.fontSize;
+
+        const enter = dialog.querySelector("#pref-enter");
+        if (enter) enter.value = draft.enterMode;
+
+        const name = dialog.querySelector("#pref-name");
+        if (name) name.value = draft.username;
+
+        const instructions = dialog.querySelector("#pref-instructions");
+        if (instructions) instructions.value = draft.instructions;
+
+        const research = dialog.querySelector("#pref-research");
+        if (research) research.checked = draft.research;
+
+        const saveToggle = dialog.querySelector("#pref-save-chats");
+        if (saveToggle) saveToggle.checked = draft.saveChats;
+
         dialog.querySelectorAll("[data-category]").forEach(button => {
             button.addEventListener("click", () => {
+                collectDraft();
                 activeTab = button.dataset.category;
                 render();
             });
         });
-
-        const font = dialog.querySelector("#pref-font");
-        if (font) font.value = preferences.fontSize;
-
-        const enter = dialog.querySelector("#pref-enter");
-        if (enter) enter.value = preferences.enterMode;
-
-        const name = dialog.querySelector("#pref-name");
-        if (name) name.value = preferences.username;
-
-        const instructions = dialog.querySelector("#pref-instructions");
-        if (instructions) instructions.value = preferences.instructions;
-
-        const research = dialog.querySelector("#pref-research");
-        if (research) research.checked = preferences.research;
-
-        const saveToggle = dialog.querySelector("#pref-save-chats");
-        if (saveToggle) saveToggle.checked = preferences.saveChats;
 
         dialog.querySelector("#settings-close")
             .addEventListener("click", () => dialog.close());
@@ -886,30 +1089,20 @@ function openSettings() {
 
         dialog.querySelector("#settings-save")
             .addEventListener("click", () => {
-                if (font) preferences.fontSize = font.value;
-                if (enter) preferences.enterMode = enter.value;
+                collectDraft();
 
-                if (name) {
-                    preferences.username =
-                        name.value.trim() || "Benutzer";
-                }
+                const wasSaving = preferences.saveChats;
 
-                if (instructions) {
-                    preferences.instructions = instructions.value;
-                }
+                preferences = {
+                    ...preferences,
+                    ...draft,
+                    username: (draft.username || "").trim() || "Benutzer"
+                };
 
-                if (research) {
-                    preferences.research = research.checked;
-                }
-
-                if (saveToggle) {
-                    preferences.saveChats = saveToggle.checked;
-
-                    if (!preferences.saveChats) {
-                        localStorage.removeItem(STORAGE_KEY);
-                    } else {
-                        saveChats();
-                    }
+                if (wasSaving && !preferences.saveChats) {
+                    localStorage.removeItem(STORAGE_KEY);
+                } else if (preferences.saveChats) {
+                    saveChats();
                 }
 
                 savePreferences();
@@ -943,7 +1136,15 @@ function openSettings() {
 
         dialog.querySelector("#settings-search")
             .addEventListener("input", event => {
-                const query = event.target.value.toLowerCase();
+                searchQuery = event.target.value.toLowerCase().trim();
+
+                const matchingCategories = categories.filter(category => {
+                    const searchable = (
+                        category.name + " " + category.description
+                    ).toLowerCase();
+
+                    return searchable.includes(searchQuery);
+                });
 
                 dialog.querySelectorAll(".settings-nav-item")
                     .forEach(button => {
@@ -951,18 +1152,28 @@ function openSettings() {
                             c => c.name === button.dataset.category
                         );
 
-                        button.hidden = query.length > 0 &&
-                            !(
-                                category.name + " " +
-                                category.description
-                            ).toLowerCase().includes(query);
+                        const matches = !searchQuery ||
+                            matchingCategories.includes(category);
+
+                        button.hidden = !matches;
                     });
 
-                dialog.querySelectorAll(
+                if (searchQuery && matchingCategories.length) {
+                    collectDraft();
+
+                    if (!matchingCategories.some(c => c.name === activeTab)) {
+                        activeTab = matchingCategories[0].name;
+                        render();
+                    }
+                }
+
+                const contentItems = dialog.querySelectorAll(
                     ".setting-row, .setting-block, .settings-section-title, .settings-note"
-                ).forEach(element => {
-                    element.hidden = query.length > 0 &&
-                        !element.textContent.toLowerCase().includes(query);
+                );
+
+                contentItems.forEach(element => {
+                    element.hidden = searchQuery.length > 0 &&
+                        !element.textContent.toLowerCase().includes(searchQuery);
                 });
             });
     }
@@ -1011,7 +1222,7 @@ $("open-sidebar")?.addEventListener("click", () => {
     if (window.innerWidth <= 700) {
         document.body.classList.add("mobile-sidebar-open");
     } else {
-        $("app").classList.toggle("sidebar-collapsed");
+        $("app")?.classList.toggle("sidebar-collapsed");
     }
 });
 
@@ -1019,7 +1230,7 @@ $("sidebar-toggle")?.addEventListener("click", () => {
     if (window.innerWidth <= 700) {
         document.body.classList.remove("mobile-sidebar-open");
     } else {
-        $("app").classList.toggle("sidebar-collapsed");
+        $("app")?.classList.toggle("sidebar-collapsed");
     }
 });
 
@@ -1033,7 +1244,7 @@ $("plus-button")?.addEventListener("click", () => {
 
 $("chat-form")?.addEventListener("submit", event => {
     event.preventDefault();
-    sendMessage($("message").value);
+    sendMessage($("message")?.value || "");
 });
 
 $("message")?.addEventListener("keydown", event => {
