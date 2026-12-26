@@ -2,18 +2,16 @@
 :root {
     --bg: #09090b;
     --sidebar: #101012;
-    --panel: #171719;
-    --panel-hover: #222225;
-    --border: #29292d;
+    --panel: #18181b;
+    --hover: #242428;
+    --border: #2b2b30;
 
-    --text: #f4f4f5;
+    --text: #f5f5f5;
     --muted: #929298;
 
     --red: #e50925;
     --red-hover: #ff263f;
-    --red-soft: rgba(229, 9, 37, 0.12);
-
-    --font-size: 14px;
+    --red-light: #35141b;
 }
 
 * {
@@ -30,8 +28,7 @@ body {
 body {
     background: var(--bg);
     color: var(--text);
-    font-family: Inter, "Segoe UI", Arial, sans-serif;
-    font-size: var(--font-size);
+    font-family: Arial, Helvetica, sans-serif;
     overflow: hidden;
 }
 
@@ -44,37 +41,36 @@ textarea {
 button {
     cursor: pointer;
     color: var(--text);
-    transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-button:focus-visible,
-textarea:focus-visible {
-    outline: 2px solid var(--red);
-    outline-offset: 2px;
 }
 
 /* APP */
 
 #app {
     display: flex;
-    height: 100dvh;
     width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
     background: var(--bg);
 }
 
 /* SIDEBAR */
 
 .sidebar {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+
     width: 265px;
     min-width: 265px;
+    height: 100%;
+
     background: var(--sidebar);
     border-right: 1px solid var(--border);
 
-    display: flex;
-    flex-direction: column;
-
     padding: 14px;
-    transition: width 0.2s ease, min-width 0.2s ease;
+
+    transition: width 0.2s ease;
 }
 
 .brand {
@@ -83,28 +79,28 @@ textarea:focus-visible {
     gap: 12px;
 
     padding: 12px 10px;
-    margin-bottom: 12px;
+    margin-bottom: 15px;
 
     font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.5px;
+    font-weight: bold;
 }
 
 .brand-icon {
-    width: 34px;
-    height: 34px;
+    width: 35px;
+    height: 35px;
 
     display: flex;
     align-items: center;
     justify-content: center;
 
-    background: var(--red-soft);
+    background: var(--red-light);
     color: var(--red);
 
-    border: 1px solid rgba(229, 9, 37, 0.25);
-    border-radius: 11px;
+    border: 1px solid #51151f;
+    border-radius: 10px;
 
     font-size: 22px;
+    font-weight: bold;
 }
 
 .sidebar button {
@@ -113,59 +109,59 @@ textarea:focus-visible {
     gap: 10px;
 
     width: 100%;
-    padding: 11px 12px;
+    padding: 12px;
+
+    color: var(--text);
+    background: transparent;
 
     border: 1px solid transparent;
     border-radius: 10px;
 
-    background: transparent;
     text-align: left;
 }
 
 .sidebar button:hover {
-    background: var(--panel-hover);
+    background: var(--hover);
 }
 
 .new-chat {
-    border-color: #343438 !important;
     background: #19191c !important;
+    border-color: var(--border) !important;
     margin-bottom: 8px;
 }
 
 .new-chat:hover {
+    background: var(--red-light) !important;
     border-color: var(--red) !important;
-    background: var(--red-soft) !important;
 }
 
-#search-chats {
-    color: var(--muted);
+.search-button {
+    color: var(--muted) !important;
 }
 
 .history-heading {
-    padding: 22px 10px 10px;
+    padding: 22px 10px 12px;
     color: var(--muted);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: bold;
 }
 
 .chat-history {
     flex: 1;
-    overflow-y: auto;
     min-height: 0;
-    padding-top: 5px;
+    overflow-y: auto;
 }
 
 .history-row {
     display: flex;
     align-items: center;
-    gap: 4px;
-
+    gap: 5px;
     margin: 3px 0;
     border-radius: 9px;
 }
 
 .history-row:hover {
-    background: var(--panel-hover);
+    background: var(--hover);
 }
 
 .history-row.active {
@@ -174,13 +170,11 @@ textarea:focus-visible {
 }
 
 .history-row button {
-    min-width: 0;
     flex: 1;
-
+    min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-
     font-size: 13px;
 }
 
@@ -190,7 +184,7 @@ textarea:focus-visible {
 
 .history-action {
     width: auto !important;
-    padding: 5px 8px !important;
+    padding: 6px !important;
     color: var(--muted) !important;
 }
 
@@ -198,51 +192,87 @@ textarea:focus-visible {
     color: var(--red-hover) !important;
 }
 
+/* SIDEBAR UNTEN */
+
 .sidebar-bottom {
     border-top: 1px solid var(--border);
     padding-top: 12px;
-    margin-top: 10px;
+    margin-top: 12px;
+}
+
+.account {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 8px;
+}
+
+.account-avatar {
+    width: 35px;
+    height: 35px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #29292e;
+    border-radius: 50%;
+    font-weight: bold;
+}
+
+.account-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.account-name {
+    font-size: 13px;
+}
+
+.account-label {
+    color: var(--muted);
+    font-size: 12px;
 }
 
 .by-byteon {
-    padding: 12px 10px 5px;
-    font-size: 12px;
+    padding: 8px;
     color: var(--muted);
+    font-size: 12px;
 }
 
 .by-byteon span {
-    color: #66666d;
-    margin-left: 4px;
+    color: #65656b;
 }
 
 /* MAIN */
 
 .main {
+    display: flex;
+    flex-direction: column;
+
     flex: 1;
     min-width: 0;
     height: 100%;
 
-    display: flex;
-    flex-direction: column;
-
-    background: var(--bg);
     position: relative;
+    background: var(--bg);
 }
 
 /* TOPBAR */
 
 .topbar {
-    height: 58px;
-    flex-shrink: 0;
-
     display: flex;
     align-items: center;
     justify-content: space-between;
 
+    height: 58px;
+    flex-shrink: 0;
+
     padding: 0 18px;
 
-    background: rgba(9, 9, 11, 0.95);
-    border-bottom: 1px solid rgba(41, 41, 45, 0.6);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
 }
 
 .topbar-title {
@@ -250,36 +280,35 @@ textarea:focus-visible {
     align-items: center;
     gap: 9px;
 
-    font-weight: 600;
     font-size: 15px;
+    font-weight: bold;
 }
 
 .status-dot {
     width: 7px;
     height: 7px;
-    border-radius: 50%;
     background: var(--red);
+    border-radius: 50%;
 }
 
 .icon-button {
-    width: 38px;
-    height: 38px;
-
     display: flex;
     align-items: center;
     justify-content: center;
 
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 9px;
+    width: 38px;
+    height: 38px;
 
     color: var(--muted);
-    font-size: 17px;
+    background: transparent;
+
+    border: 1px solid transparent;
+    border-radius: 9px;
 }
 
 .icon-button:hover {
-    background: var(--panel-hover);
     color: white;
+    background: var(--hover);
     border-color: var(--border);
 }
 
@@ -288,11 +317,9 @@ textarea:focus-visible {
 .chat {
     flex: 1;
     min-height: 0;
-
     overflow-y: auto;
 
-    padding: 30px 22px 35px;
-    scroll-behavior: smooth;
+    padding: 30px 22px;
 }
 
 .messages {
@@ -304,10 +331,10 @@ textarea:focus-visible {
 /* WELCOME */
 
 .welcome {
-    min-height: 55%;
+    min-height: 60%;
+
     display: flex;
     flex-direction: column;
-
     align-items: center;
     justify-content: center;
 
@@ -316,29 +343,31 @@ textarea:focus-visible {
 }
 
 .welcome-logo {
-    width: 70px;
-    height: 70px;
-
     display: flex;
     align-items: center;
     justify-content: center;
 
-    background: #191114;
-    border: 1px solid #40151d;
-    border-radius: 22px;
-
-    color: var(--red);
-    font-size: 42px;
+    width: 75px;
+    height: 75px;
 
     margin-bottom: 25px;
+
+    background: var(--red-light);
+    color: var(--red);
+
+    border: 1px solid #51151f;
+    border-radius: 22px;
+
+    font-size: 45px;
+    font-weight: bold;
 }
 
 .welcome h1 {
-    font-size: clamp(24px, 3vw, 34px);
-    font-weight: 650;
-    letter-spacing: -1px;
-
     margin: 0;
+
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 600;
+    letter-spacing: -1px;
 }
 
 .welcome p {
@@ -356,16 +385,15 @@ textarea:focus-visible {
 }
 
 .message.user {
-    background: #241216;
-    border: 1px solid #351820;
-
-    border-radius: 20px;
-    padding: 13px 18px;
-
-    max-width: 85%;
     width: fit-content;
+    max-width: 85%;
 
     margin-left: auto;
+    padding: 13px 18px;
+
+    background: #241216;
+    border: 1px solid #351820;
+    border-radius: 20px;
 }
 
 .message.assistant {
@@ -384,23 +412,19 @@ textarea:focus-visible {
 .message-content h2,
 .message-content h3 {
     color: white;
-    letter-spacing: -0.4px;
 }
 
 .message-content pre {
     background: #111113;
-    border: 1px solid #303035;
-
-    padding: 17px;
+    border: 1px solid var(--border);
     border-radius: 12px;
-
+    padding: 17px;
     overflow-x: auto;
 }
 
 .message-content code {
     background: #252529;
     color: #ff6376;
-
     border-radius: 5px;
     padding: 3px 6px;
 }
@@ -421,41 +445,28 @@ textarea:focus-visible {
     color: var(--muted);
 }
 
-.message-content table {
-    border-collapse: collapse;
-    width: 100%;
-}
-
-.message-content th,
-.message-content td {
-    border: 1px solid var(--border);
-    padding: 9px;
-}
-
-/* COMPOSER */
+/* INPUT */
 
 .composer-area {
     flex-shrink: 0;
     padding: 15px 22px 12px;
-
     background: var(--bg);
 }
 
 .composer {
-    max-width: 800px;
-    margin: 0 auto;
-
     display: flex;
     align-items: flex-end;
     gap: 9px;
 
+    width: 100%;
+    max-width: 800px;
+
+    margin: 0 auto;
     padding: 10px;
 
     background: #171719;
     border: 1px solid #303035;
     border-radius: 24px;
-
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .composer:focus-within {
@@ -466,6 +477,10 @@ textarea:focus-visible {
 #message {
     flex: 1;
     min-width: 0;
+    min-height: 45px;
+    max-height: 200px;
+
+    padding: 12px;
 
     resize: none;
 
@@ -475,11 +490,6 @@ textarea:focus-visible {
     border: none;
     outline: none;
 
-    padding: 12px;
-
-    min-height: 45px;
-    max-height: 200px;
-
     line-height: 1.5;
 }
 
@@ -488,37 +498,38 @@ textarea:focus-visible {
 }
 
 .composer-button {
-    width: 42px;
-    height: 42px;
-
     display: flex;
     align-items: center;
     justify-content: center;
 
     flex-shrink: 0;
 
+    width: 42px;
+    height: 42px;
+
     background: transparent;
-    border: 1px solid transparent;
+    color: var(--muted);
+
+    border: none;
     border-radius: 50%;
 
-    color: var(--muted);
     font-size: 22px;
 }
 
 .composer-button:hover {
-    background: var(--panel-hover);
+    background: var(--hover);
     color: white;
 }
 
 #send {
-    width: 43px;
-    height: 43px;
-
     display: flex;
     align-items: center;
     justify-content: center;
 
     flex-shrink: 0;
+
+    width: 43px;
+    height: 43px;
 
     background: var(--red);
     color: white;
@@ -527,7 +538,7 @@ textarea:focus-visible {
     border-radius: 50%;
 
     font-size: 24px;
-    font-weight: 600;
+    font-weight: bold;
 }
 
 #send:hover {
@@ -595,20 +606,11 @@ textarea:focus-visible {
     margin: 8px 0;
 }
 
-.settings-dialog h2,
-.settings-dialog h3 {
-    color: white;
-}
-
-/* SCROLLBARS */
+/* SCROLLBAR */
 
 ::-webkit-scrollbar {
     width: 7px;
     height: 7px;
-}
-
-::-webkit-scrollbar-track {
-    background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -620,7 +622,7 @@ textarea:focus-visible {
     background: #505057;
 }
 
-/* EINGEKLAPPTE SIDEBAR */
+/* SIDEBAR EINKLAPPEN */
 
 #app.sidebar-collapsed .sidebar {
     width: 0;
@@ -639,7 +641,7 @@ textarea:focus-visible {
     }
 
     .chat {
-        padding: 20px 12px 25px;
+        padding: 20px 12px;
     }
 
     .composer-area {
