@@ -1,382 +1,299 @@
+
 "use strict";
 
-// FoxAI – by Byteon
 const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
 const STORAGE_KEY = "foxai_chats";
 
-const chat = document.getElementById("chat");
-const messageInput = document.getElementById("message");
-const sendButton = document.getElementById("send");
-const newChatButton = document.getElementById("new-chat");
-const chatHistory = document.getElementById("chat-history");
-const searchInput = document.getElementById("chat-search");
-const settingsButton =
-    document.getElementById("settings-button") ||
-    document.getElementById("settings");
+const $ = id => document.getElementById(id);
 
-if (!chat || !messageInput || !sendButton || !newChatButton || !chatHistory) {
-    throw new Error("FoxAI: Benötigte HTML-Elemente fehlen.");
-}
+const chatBox = $("chat");
+const messagesBox = $("messages");
+const input = $("message");
+const sendButton = $("send");
+const historyBox = $("chat-history");
+const welcome = $("welcome");
 
 let chats = [];
 let activeChatId = null;
 let isSending = false;
+let settingsTab = "Allgemein";
+let toastTimer;
+
+/* Preferences */
+
+const defaults = {
+    fontSize: "14",
+    enterMode: "enter",
+    research: true,
+    theme: "dark",
+    username: "Benutzer",
+    instructions: "",
+    modelInfo: "Qwen über Groq",
+    saveChats: true
+};
+
+let preferences = { ...defaults };
 
 try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    preferences = {
+        ...defaults,
+        ...JSON.parse(localStorage.getItem("foxai_preferences") || "{}")
+    };
+} catch {}
 
-    if (Array.isArray(saved)) {
-        chats = saved.filter(c =>
-            c &&
-            typeof c.id === "string" &&
-            Array.isArray(c.messages)
-        );
-    }
-} catch (error) {
-    console.error("FoxAI: Chatverlauf konnte nicht geladen werden.", error);
+function savePreferences() {
+    localStorage.setItem("foxai_preferences", JSON.stringify(preferences));
+    document.documentElement.style.setProperty("--chat-font-size", preferences.fontSize + "px");
+    $("account-name").textContent = preferences.username || "Benutzer";
+    $("account-avatar").textContent = (preferences.username || "U").charAt(0).toUpperCase();
 }
-
-const pref = (key, fallback = "") =>
-    localStorage.getItem(key) ?? fallback;
 
 function saveChats() {
-    try {
+    if (preferences.saveChats) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
-    } catch (error) {
-        console.error("FoxAI: Speichern fehlgeschlagen.", error);
-        alert("Dein Chatverlauf konnte nicht gespeichert werden.");
     }
 }
 
-function getActiveChat() {
-    return chats.find(c => c.id === activeChatId);
-}
-
-function loadPreferences() {
-    document.documentElement.style.setProperty(
-        "--font-size",
-        pref("foxai_font_size", "14px")
-    );
-}
-
-loadPreferences();
-
-function createChat() {
-    const c = {
-        id: crypto.randomUUID
-            ? crypto.randomUUID()
-            : String(Date.now()),
-        title: "Neuer Chat",
-        messages: []
-    };
-
-    chats.unshift(c);
-    activeChatId = c.id;
-
-    saveChats();
-    renderHistory();
-    renderChat();
-
-    messageInput.focus();
-}
-
-function renderMessage(content, sender) {
-    const node = document.createElement("div");
-
-    node.className = sender === "user"
-        ? "message user-message"
-        : "message ai-message";
-
-    if (sender === "ai" && window.marked && window.DOMPurify) {
-        node.innerHTML = DOMPurify.sanitize(
-            marked.parse(String(content), {
-                gfm: true,
-                breaks: true
-            })
-        );
-    } else {
-        node.textContent = String(content);
+function loadChats() {
+    try {
+        chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (!Array.isArray(chats)) chats = [];
+    } catch {
+        chats = [];
     }
 
-    chat.appendChild(node);
-    chat.scrollTop = chat.scrollHeight;
-
-    return node;
-}
-
-function renderAssistantExtras(data) {
-    if (!data) return;
-
-    if (data.searched) {
-        const status = document.createElement("div");
-
-        status.className = "research-status";
-        status.textContent = "● Im Internet recherchiert";
-
-        chat.appendChild(status);
-    }
-
-    if (!Array.isArray(data.sources) || !data.sources.length) {
-        return;
-    }
-
-    const section = document.createElement("section");
-    section.className = "sources-section";
-
-    const heading = document.createElement("div");
-    heading.className = "sources-heading";
-    heading.textContent = "Quellen";
-
-    const list = document.createElement("div");
-    list.className = "sources-list";
-
-    data.sources.forEach(source => {
-        if (!source || typeof source.url !== "string") return;
-
-        try {
-            const url = new URL(source.url);
-
-            if (!["http:", "https:"].includes(url.protocol)) return;
-
-            const link = document.createElement("a");
-            link.className = "source-card";
-            link.href = url.href;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-
-            const title = document.createElement("span");
-            title.className = "source-title";
-            title.textContent = source.title || url.hostname;
-
-            const domain = document.createElement("span");
-            domain.className = "source-domain";
-            domain.textContent = url.hostname;
-
-            link.append(title, domain);
-            list.appendChild(link);
-        } catch {
-            // Ungültige Quelle ignorieren
-        }
-    });
-
-    if (list.children.length) {
-        section.append(heading, list);
-        chat.appendChild(section);
-    }
-
-    chat.scrollTop = chat.scrollHeight;
-}
-
-function renderChat() {
-    const current = getActiveChat();
-
-    chat.replaceChildren();
-
-    if (!current || !current.messages.length) {
-        const welcome = document.createElement("div");
-
-        welcome.className = "welcome";
-        welcome.innerHTML = `
-            <div class="welcome-icon">F</div>
-            <h1>Was kann ich für dich tun?</h1>
-            <p>
-                Ich bin FoxAI. Ich unterstütze dich bei Fragen,
-                Ideen, Wissen und Projekten.
-            </p>
-        `;
-
-        chat.appendChild(welcome);
-        return;
-    }
-
-    current.messages.forEach(message => {
-        const sender = message.role === "user" ? "user" : "ai";
-
-        renderMessage(message.content, sender);
-
-        if (sender === "ai") {
-            renderAssistantExtras(message);
-        }
-    });
-}
-
-function renameChat(id) {
-    const c = chats.find(item => item.id === id);
-
-    if (!c) return;
-
-    const value = prompt("Neuer Chatname:", c.title || "Neuer Chat");
-
-    if (value === null) return;
-
-    const title = value.trim();
-
-    if (!title) {
-        alert("Der Chatname darf nicht leer sein.");
-        return;
-    }
-
-    c.title = title.slice(0, 80);
-
-    saveChats();
-    renderHistory();
-}
-
-function deleteChat(id) {
-    if (isSending) {
-        alert("Bitte warte, bis FoxAI fertig ist.");
-        return;
-    }
-
-    const c = chats.find(item => item.id === id);
-
-    if (!c || !confirm(`Chat „${c.title}“ wirklich löschen?`)) {
-        return;
-    }
-
-    chats = chats.filter(item => item.id !== id);
-
-    if (activeChatId === id) {
-        activeChatId = chats[0]?.id || null;
-    }
-
-    saveChats();
-
-    if (!activeChatId) {
-        createChat();
-    } else {
+    if (!chats.length) createChat();
+    else {
+        activeChatId = chats[0].id;
         renderHistory();
         renderChat();
     }
 }
 
-function renderHistory() {
-    chatHistory.replaceChildren();
+function activeChat() {
+    return chats.find(chat => chat.id === activeChatId);
+}
 
-    const filter = searchInput
-        ? searchInput.value.trim().toLowerCase()
-        : "";
+function createChat() {
+    const chat = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        title: "Neuer Chat",
+        messages: [],
+        created: Date.now()
+    };
 
-    chats.forEach(c => {
-        const title = String(c.title || "Neuer Chat");
+    chats.unshift(chat);
+    activeChatId = chat.id;
+    saveChats();
+    renderHistory();
+    renderChat();
+    input.focus();
+}
 
-        const match =
-            title.toLowerCase().includes(filter) ||
-            c.messages.some(m =>
-                String(m.content || "").toLowerCase().includes(filter)
-            );
+function selectChat(id) {
+    activeChatId = id;
+    renderHistory();
+    renderChat();
+}
 
-        if (filter && !match) return;
+function renameChat(id) {
+    const chat = chats.find(c => c.id === id);
+    if (!chat) return;
+
+    const name = prompt("Neuer Chatname:", chat.title);
+    if (name === null) return;
+
+    chat.title = name.trim() || "Neuer Chat";
+    saveChats();
+    renderHistory();
+}
+
+function deleteChat(id) {
+    const chat = chats.find(c => c.id === id);
+    if (!chat) return;
+
+    if (!confirm(`Chat „${chat.title}“ löschen?`)) return;
+
+    chats = chats.filter(c => c.id !== id);
+
+    if (activeChatId === id) {
+        activeChatId = null;
+        if (chats.length) activeChatId = chats[0].id;
+        else {
+            saveChats();
+            createChat();
+            return;
+        }
+    }
+
+    saveChats();
+    renderHistory();
+    renderChat();
+}
+
+function renderHistory(filter = "") {
+    historyBox.innerHTML = "";
+
+    const query = filter.toLowerCase();
+
+    chats.forEach(chat => {
+        const matches = chat.title.toLowerCase().includes(query) ||
+            chat.messages.some(m => String(m.content).toLowerCase().includes(query));
+
+        if (!matches) return;
 
         const row = document.createElement("div");
-        row.className = "history-row";
+        row.className = "history-row" + (chat.id === activeChatId ? " active" : "");
 
-        const open = document.createElement("button");
-
-        open.className = "history-item";
-        open.textContent = title;
-        open.title = title;
-
-        if (c.id === activeChatId) {
-            open.classList.add("active");
-        }
-
-        open.addEventListener("click", () => {
-            if (isSending) return;
-
-            activeChatId = c.id;
-
-            renderHistory();
-            renderChat();
-        });
-
-        const actions = document.createElement("div");
-        actions.className = "history-actions";
+        const title = document.createElement("button");
+        title.className = "history-title";
+        title.textContent = chat.title;
+        title.title = chat.title;
+        title.addEventListener("click", () => selectChat(chat.id));
 
         const rename = document.createElement("button");
-
         rename.className = "history-action";
-        rename.type = "button";
-        rename.title = "Chat umbenennen";
-        rename.setAttribute("aria-label", "Chat umbenennen");
         rename.textContent = "✎";
-
-        rename.addEventListener("click", event => {
-            event.stopPropagation();
-            renameChat(c.id);
-        });
+        rename.title = "Umbenennen";
+        rename.addEventListener("click", () => renameChat(chat.id));
 
         const remove = document.createElement("button");
-
         remove.className = "history-action";
-        remove.type = "button";
-        remove.title = "Chat löschen";
-        remove.setAttribute("aria-label", "Chat löschen");
         remove.textContent = "×";
+        remove.title = "Löschen";
+        remove.addEventListener("click", () => deleteChat(chat.id));
 
-        remove.addEventListener("click", event => {
-            event.stopPropagation();
-            deleteChat(c.id);
-        });
-
-        actions.append(rename, remove);
-        row.append(open, actions);
-        chatHistory.appendChild(row);
+        row.append(title, rename, remove);
+        historyBox.appendChild(row);
     });
+}
+
+function renderMarkdown(text) {
+    const html = window.marked
+        ? marked.parse(text || "")
+        : String(text || "").replace(/\n/g, "<br>");
+
+    return window.DOMPurify
+        ? DOMPurify.sanitize(html)
+        : html;
+}
+
+function renderChat() {
+    messagesBox.innerHTML = "";
+
+    const chat = activeChat();
+    if (!chat) return;
+
+    welcome.hidden = chat.messages.length > 0;
+
+    chat.messages.forEach(message => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "message " + (message.role === "user" ? "user" : "assistant");
+
+        const content = document.createElement("div");
+        content.className = "message-content";
+        content.innerHTML = renderMarkdown(message.content);
+
+        wrapper.appendChild(content);
+
+        if (message.role === "assistant" && message.sources?.length) {
+            const sources = document.createElement("div");
+            sources.className = "sources";
+
+            const heading = document.createElement("div");
+            heading.className = "sources-title";
+            heading.textContent = "Quellen";
+            sources.appendChild(heading);
+
+            message.sources.forEach(source => {
+                if (!source.url) return;
+
+                const link = document.createElement("a");
+                link.className = "source-link";
+                link.href = source.url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.textContent = source.title || source.url;
+                sources.appendChild(link);
+            });
+
+            wrapper.appendChild(sources);
+        }
+
+        messagesBox.appendChild(wrapper);
+    });
+
+    chatBox.scrollTop = chatBox.scrollHeight;
 }
 
 function isResearchRequest(text) {
-    return /\b(recherchiere|recherchier|recherche|im internet|online suchen|suche im web|aktuelle informationen|aktuelle nachrichten|news|quellen|websuche|internetrecherche|recherchieren|heute|aktuell)\b/i.test(text);
+    if (!preferences.research) return false;
+
+    const terms = [
+        "recherchiere", "recherche", "internet", "websuche",
+        "aktuell", "aktuelle", "heute", "neueste", "nachrichten",
+        "news", "quelle", "quellen", "online", "was ist passiert",
+        "2026", "2025"
+    ];
+
+    const lower = text.toLowerCase();
+    return terms.some(term => lower.includes(term));
 }
 
-async function sendMessage() {
-    const text = messageInput.value.trim();
+function showToast(message) {
+    const toast = $("toast");
+    toast.textContent = message;
+    toast.classList.add("visible");
 
-    if (!text || isSending) return;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("visible"), 2500);
+}
 
-    if (!activeChatId) {
+async function sendMessage(text) {
+    if (!text.trim() || isSending) return;
+
+    let chat = activeChat();
+    if (!chat) {
         createChat();
+        chat = activeChat();
     }
 
-    const current = getActiveChat();
+    const userMessage = text.trim();
 
-    if (!current) return;
-
-    isSending = true;
-    sendButton.disabled = true;
-
-    current.messages.push({
+    chat.messages.push({
         role: "user",
-        content: text
+        content: userMessage
     });
 
-    if (current.title === "Neuer Chat") {
-        current.title = text.length > 36
-            ? text.slice(0, 36) + "…"
-            : text;
+    if (chat.title === "Neuer Chat") {
+        chat.title = userMessage.slice(0, 40);
     }
 
-    messageInput.value = "";
-    messageInput.style.height = "auto";
+    input.value = "";
+    input.style.height = "auto";
 
     saveChats();
     renderHistory();
     renderChat();
 
-    const loading = renderMessage("FoxAI denkt nach …", "ai");
+    isSending = true;
+    sendButton.disabled = true;
+    sendButton.textContent = "…";
+
+    const loading = document.createElement("div");
+    loading.className = "message assistant";
+    loading.id = "loading-message";
+    loading.textContent = "FoxAI denkt nach …";
+    messagesBox.appendChild(loading);
+    chatBox.scrollTop = chatBox.scrollHeight;
 
     try {
-        const researchEnabled =
-            pref("foxai_research_enabled", "true") !== "false";
+        const requestMessages = chat.messages.slice(-40);
 
-        const requestMessages = current.messages.slice(-40);
-
-        const instructions = pref("foxai_instructions").trim();
-
-        if (instructions) {
+        if (preferences.instructions.trim()) {
             requestMessages.unshift({
                 role: "system",
-                content: "Zusätzliche Nutzeranweisungen für FoxAI: " + instructions
+                content: "Zusätzliche Nutzeranweisungen: " + preferences.instructions
             });
         }
 
@@ -387,385 +304,296 @@ async function sendMessage() {
             },
             body: JSON.stringify({
                 messages: requestMessages,
-                search: researchEnabled && isResearchRequest(text)
+                search: isResearchRequest(userMessage)
             })
         });
 
-        let data;
-
-        try {
-            data = await response.json();
-        } catch {
-            throw new Error("Ungültige Serverantwort.");
-        }
-
         if (!response.ok) {
-            throw new Error(data.error || `Serverfehler ${response.status}`);
+            throw new Error("Serverfehler " + response.status);
         }
 
-        if (typeof data.reply !== "string" || !data.reply.trim()) {
-            throw new Error("Keine Antwort vom KI-Server erhalten.");
+        const data = await response.json();
+
+        if (!data.reply) {
+            throw new Error("FoxAI hat keine Antwort erhalten.");
         }
 
-        loading.remove();
-
-        const answer = {
+        chat.messages.push({
             role: "assistant",
             content: data.reply,
-            searched: data.searched === true,
-            sources: Array.isArray(data.sources)
-                ? data.sources
-                : []
-        };
-
-        current.messages.push(answer);
-
-        saveChats();
-
-        renderMessage(answer.content, "ai");
-        renderAssistantExtras(answer);
+            searched: data.searched || false,
+            sources: data.sources || []
+        });
 
     } catch (error) {
-        loading.textContent = "FoxAI-Fehler: " + error.message;
-        console.error("FoxAI Fehler:", error);
+        chat.messages.push({
+            role: "assistant",
+            content: "Die Verbindung zu FoxAI ist fehlgeschlagen.\n\n" +
+                "Fehler: " + error.message
+        });
     } finally {
         isSending = false;
         sendButton.disabled = false;
-        messageInput.focus();
+        sendButton.textContent = "↑";
+        saveChats();
+        renderHistory();
+        renderChat();
     }
 }
 
-function downloadChats() {
-    const blob = new Blob(
-        [JSON.stringify(chats, null, 2)],
-        { type: "application/json" }
-    );
+/* Settings */
+
+function openSettings() {
+    let dialog = document.querySelector(".settings-dialog");
+
+    if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.className = "settings-dialog";
+        document.body.appendChild(dialog);
+    }
+
+    const tabs = [
+        "Allgemein",
+        "Personalisierung",
+        "KI",
+        "Internet & Recherche",
+        "Datenschutz",
+        "Chats",
+        "Konto",
+        "Über FoxAI"
+    ];
+
+    function renderSettings() {
+        let content = "";
+
+        if (settingsTab === "Allgemein") {
+            content = `
+                <div class="setting-row">
+                    <label>Schriftgröße</label>
+                    <select id="pref-font">
+                        <option value="13">Klein</option>
+                        <option value="14">Normal</option>
+                        <option value="16">Groß</option>
+                        <option value="18">Sehr groß</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label>Enter-Taste</label>
+                    <select id="pref-enter">
+                        <option value="enter">Enter zum Senden</option>
+                        <option value="ctrl">Strg + Enter zum Senden</option>
+                    </select>
+                </div>`;
+        } else if (settingsTab === "Personalisierung") {
+            content = `
+                <div class="setting-row">
+                    <label>Wie soll FoxAI dich nennen?</label>
+                    <input id="pref-name" maxlength="40">
+                </div>
+                <div class="setting-row">
+                    <label>Individuelle Anweisungen</label>
+                    <textarea id="pref-instructions" rows="5" placeholder="Wie soll FoxAI antworten?"></textarea>
+                </div>`;
+        } else if (settingsTab === "KI") {
+            content = `
+                <p>FoxAI nutzt aktuell Qwen über Groq.</p>
+                <p class="setting-description">Das KI-Modell wird serverseitig im Cloudflare Worker festgelegt.</p>`;
+        } else if (settingsTab === "Internet & Recherche") {
+            content = `
+                <div class="setting-row">
+                    <label><input id="pref-research" type="checkbox"> Internetrecherche bei passenden Fragen aktivieren</label>
+                    <p class="setting-description">FoxAI kann bei Recherchefragen Exa verwenden. Die Suche wird über deinen Worker ausgeführt.</p>
+                </div>`;
+        } else if (settingsTab === "Datenschutz") {
+            content = `
+                <p>Chats werden lokal in diesem Browser gespeichert.</p>
+                <p class="setting-description">Die Nachrichten werden bei der Nutzung an deinen Cloudflare Worker und den KI-Anbieter übertragen.</p>
+                <button id="export-chats">Chats als JSON exportieren</button>`;
+        } else if (settingsTab === "Chats") {
+            content = `
+                <button id="export-chats">Chats als JSON exportieren</button>
+                <button id="delete-all-chats">Alle Chats löschen</button>`;
+        } else if (settingsTab === "Konto") {
+            content = `
+                <p>Lokales FoxAI-Profil</p>
+                <div class="setting-row">
+                    <label>Profilname</label>
+                    <input id="pref-name" maxlength="40">
+                </div>
+                <p class="setting-description">Aktuell gibt es noch kein serverseitiges Benutzerkonto.</p>`;
+        } else {
+            content = `
+                <h3>FoxAI</h3>
+                <p>Ein KI-Assistent von Byteon.</p>
+                <p class="setting-description">FoxAI · Schwarz-Rot Edition</p>`;
+        }
+
+        dialog.innerHTML = `
+            <h2>Einstellungen</h2>
+            <div class="settings-tabs">
+                ${tabs.map(tab => `<button class="${tab === settingsTab ? "active" : ""}" data-tab="${tab}">${tab}</button>`).join("")}
+            </div>
+            <div class="settings-content">${content}</div>
+            <div class="settings-actions">
+                <button id="settings-close">Schließen</button>
+                <button id="settings-save">Speichern</button>
+            </div>
+        `;
+
+        dialog.querySelectorAll("[data-tab]").forEach(button => {
+            button.addEventListener("click", () => {
+                settingsTab = button.dataset.tab;
+                renderSettings();
+            });
+        });
+
+        const font = dialog.querySelector("#pref-font");
+        if (font) font.value = preferences.fontSize;
+
+        const enter = dialog.querySelector("#pref-enter");
+        if (enter) enter.value = preferences.enterMode;
+
+        const name = dialog.querySelector("#pref-name");
+        if (name) name.value = preferences.username;
+
+        const instructions = dialog.querySelector("#pref-instructions");
+        if (instructions) instructions.value = preferences.instructions;
+
+        const research = dialog.querySelector("#pref-research");
+        if (research) research.checked = preferences.research;
+
+        dialog.querySelector("#settings-close").addEventListener("click", () => dialog.close());
+
+        dialog.querySelector("#settings-save").addEventListener("click", () => {
+            if (font) preferences.fontSize = font.value;
+            if (enter) preferences.enterMode = enter.value;
+            if (name) preferences.username = name.value.trim() || "Benutzer";
+            if (instructions) preferences.instructions = instructions.value;
+            if (research) preferences.research = research.checked;
+
+            savePreferences();
+            localStorage.setItem("foxai_preferences", JSON.stringify(preferences));
+            showToast("Einstellungen gespeichert");
+            dialog.close();
+        });
+
+        const exportButton = dialog.querySelector("#export-chats");
+        if (exportButton) exportButton.addEventListener("click", exportChats);
+
+        const deleteButton = dialog.querySelector("#delete-all-chats");
+        if (deleteButton) {
+            deleteButton.addEventListener("click", () => {
+                if (!confirm("Wirklich alle Chats löschen?")) return;
+                chats = [];
+                localStorage.removeItem(STORAGE_KEY);
+                createChat();
+                showToast("Chats gelöscht");
+                dialog.close();
+            });
+        }
+    }
+
+    renderSettings();
+    if (!dialog.open) dialog.showModal();
+}
+
+function exportChats() {
+    const blob = new Blob([JSON.stringify(chats, null, 2)], {
+        type: "application/json"
+    });
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = "FoxAI-Chats.json";
-
-    document.body.appendChild(link);
     link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    URL.revokeObjectURL(url);
+    showToast("Chat-Export erstellt");
 }
 
-function openSettings() {
-    document.getElementById("foxai-settings-dialog")?.remove();
+/* Events */
 
-    const dialog = document.createElement("dialog");
+$("new-chat").addEventListener("click", createChat);
 
-    dialog.id = "foxai-settings-dialog";
-    dialog.className = "foxai-settings";
+$("settings").addEventListener("click", openSettings);
+$("top-settings").addEventListener("click", openSettings);
 
-    const sections = [
-        ["general", "Allgemein"],
-        ["personalization", "Personalisierung"],
-        ["ai", "KI"],
-        ["research", "Internet & Recherche"],
-        ["privacy", "Datenschutz"],
-        ["chats", "Chats"],
-        ["account", "Konto"],
-        ["about", "Über FoxAI"]
-    ];
-
-    dialog.innerHTML = `
-        <div class="settings-layout">
-            <aside class="settings-sidebar">
-                <div class="settings-heading">Einstellungen</div>
-
-                ${sections.map(([id, name], i) => `
-                    <button class="settings-nav ${i === 0 ? "active" : ""}"
-                            data-section="${id}">
-                        ${name}
-                    </button>
-                `).join("")}
-            </aside>
-
-            <main class="settings-main">
-                <button class="settings-close" aria-label="Schließen">×</button>
-                <div id="settings-content"></div>
-            </main>
-        </div>
-    `;
-
-    document.body.appendChild(dialog);
-    dialog.showModal();
-
-    const content = dialog.querySelector("#settings-content");
-
-    const pages = {
-        general: `
-            <h2>Allgemein</h2>
-            <p>Grundeinstellungen von FoxAI.</p>
-
-            <label for="foxai-font-size">Schriftgröße</label>
-            <select id="foxai-font-size">
-                <option value="13px">Klein</option>
-                <option value="14px">Normal</option>
-                <option value="16px">Groß</option>
-                <option value="18px">Sehr groß</option>
-            </select>
-
-            <label for="foxai-enter-mode">Nachricht senden mit</label>
-            <select id="foxai-enter-mode">
-                <option value="enter">Enter</option>
-                <option value="ctrl">Strg + Enter</option>
-            </select>
-        `,
-
-        personalization: `
-            <h2>Personalisierung</h2>
-            <p>Lege fest, wie FoxAI antworten soll.</p>
-
-            <label for="foxai-username">Dein Anzeigename</label>
-            <input id="foxai-username" placeholder="Name">
-
-            <label for="foxai-instructions">Individuelle Anweisungen</label>
-            <textarea id="foxai-instructions" rows="5"
-                placeholder="Zum Beispiel: Antworte kurz und auf Deutsch."></textarea>
-
-            <p class="settings-note">
-                Individuelle Anweisungen werden bei Chat-Anfragen mitgesendet.
-            </p>
-        `,
-
-        ai: `
-            <h2>KI</h2>
-            <p>Informationen zum verwendeten Modell.</p>
-
-            <div class="settings-info">
-                <strong>Modell</strong>
-                <span>Qwen über Groq</span>
-            </div>
-
-            <p class="settings-note">
-                Modellwechsel ist aktuell nicht eingerichtet.
-            </p>
-        `,
-
-        research: `
-            <h2>Internet & Recherche</h2>
-            <p>Steuere die Websuche von FoxAI.</p>
-
-            <label class="settings-switch">
-                <input type="checkbox" id="foxai-research-enabled">
-                Internetrecherche aktivieren
-            </label>
-
-            <p class="settings-note">
-                Bei Recherche-Anfragen wird Exa verwendet.
-            </p>
-        `,
-
-        privacy: `
-            <h2>Datenschutz</h2>
-            <p>Deine Chats werden im Browser gespeichert.</p>
-
-            <button id="foxai-export">Chats exportieren</button>
-
-            <button id="foxai-delete-chats" class="danger-button">
-                Alle Chats löschen
-            </button>
-        `,
-
-        chats: `
-            <h2>Chats</h2>
-            <p>Chatverwaltung</p>
-
-            <div class="settings-info">
-                <strong>${chats.length} Chats</strong>
-                <span>Im lokalen Browser gespeichert</span>
-            </div>
-
-            <p class="settings-note">
-                Einzelne Chats lassen sich in der Seitenleiste umbenennen oder löschen.
-            </p>
-        `,
-
-        account: `
-            <h2>Konto</h2>
-            <p>Lokale Benutzeranzeige.</p>
-
-            <label for="foxai-account-name">Anzeigename</label>
-            <input id="foxai-account-name" placeholder="Benutzer">
-
-            <p class="settings-note">
-                FoxAI besitzt derzeit kein Online-Konto.
-                Dieser Name wird nur in diesem Browser gespeichert.
-            </p>
-        `,
-
-        about: `
-            <h2>Über FoxAI</h2>
-
-            <div class="settings-info">
-                <strong>FoxAI</strong>
-                <span>Ein Produkt von Byteon</span>
-            </div>
-
-            <p>Dein KI-Assistent.</p>
-
-            <a href="https://github.com/byteon-droid/FoxAI"
-               target="_blank" rel="noopener">
-                GitHub-Projekt öffnen
-            </a>
-        `
-    };
-
-    function showPage(id) {
-        content.innerHTML = pages[id] || pages.general;
-
-        dialog.querySelectorAll(".settings-nav").forEach(button => {
-            button.classList.toggle(
-                "active",
-                button.dataset.section === id
-            );
-        });
-
-        if (id === "general") {
-            const font = content.querySelector("#foxai-font-size");
-            const enter = content.querySelector("#foxai-enter-mode");
-
-            font.value = pref("foxai_font_size", "14px");
-            enter.value = pref("foxai_enter_mode", "enter");
-
-            font.onchange = () => {
-                localStorage.setItem("foxai_font_size", font.value);
-
-                document.documentElement.style.setProperty(
-                    "--font-size",
-                    font.value
-                );
-            };
-
-            enter.onchange = () => {
-                localStorage.setItem("foxai_enter_mode", enter.value);
-            };
-        }
-
-        if (id === "personalization") {
-            const name = content.querySelector("#foxai-username");
-            const instructions = content.querySelector("#foxai-instructions");
-
-            name.value = pref("foxai_username");
-            instructions.value = pref("foxai_instructions");
-
-            name.onchange = () => {
-                localStorage.setItem("foxai_username", name.value.trim());
-            };
-
-            instructions.onchange = () => {
-                localStorage.setItem(
-                    "foxai_instructions",
-                    instructions.value.trim()
-                );
-            };
-        }
-
-        if (id === "research") {
-            const toggle = content.querySelector("#foxai-research-enabled");
-
-            toggle.checked =
-                pref("foxai_research_enabled", "true") !== "false";
-
-            toggle.onchange = () => {
-                localStorage.setItem(
-                    "foxai_research_enabled",
-                    String(toggle.checked)
-                );
-            };
-        }
-
-        if (id === "privacy") {
-            content.querySelector("#foxai-export").onclick = downloadChats;
-
-            content.querySelector("#foxai-delete-chats").onclick = () => {
-                if (isSending) {
-                    alert("Bitte warte, bis FoxAI fertig ist.");
-                    return;
-                }
-
-                if (!confirm("Wirklich alle Chats löschen?")) return;
-
-                chats = [];
-                activeChatId = null;
-
-                saveChats();
-                createChat();
-                dialog.close();
-            };
-        }
-
-        if (id === "account") {
-            const field = content.querySelector("#foxai-account-name");
-
-            field.value = pref("foxai_username");
-
-            field.onchange = () => {
-                localStorage.setItem("foxai_username", field.value.trim());
-            };
-        }
-    }
-
-    dialog.querySelectorAll(".settings-nav").forEach(button => {
-        button.addEventListener("click", () => {
-            showPage(button.dataset.section);
-        });
-    });
-
-    dialog.querySelector(".settings-close").onclick = () => dialog.close();
-
-    dialog.addEventListener("click", event => {
-        if (event.target === dialog) dialog.close();
-    });
-
-    showPage("general");
-}
-
-sendButton.addEventListener("click", sendMessage);
-
-messageInput.addEventListener("keydown", event => {
-    const mode = pref("foxai_enter_mode", "enter");
-
-    const shouldSend = mode === "enter"
-        ? event.key === "Enter" && !event.shiftKey
-        : event.key === "Enter" && event.ctrlKey;
-
-    if (shouldSend) {
-        event.preventDefault();
-        sendMessage();
-    }
-});
-
-messageInput.addEventListener("input", () => {
-    messageInput.style.height = "auto";
-
-    messageInput.style.height =
-        Math.min(messageInput.scrollHeight, 180) + "px";
-});
-
-newChatButton.addEventListener("click", () => {
-    if (!isSending) createChat();
-});
-
-if (searchInput) {
-    searchInput.addEventListener("input", renderHistory);
-}
-
-if (settingsButton) {
-    settingsButton.addEventListener("click", openSettings);
-}
-
-if (chats.length) {
-    activeChatId = chats[0].id;
-
-    renderHistory();
-    renderChat();
-} else {
+$("brand-home").addEventListener("click", event => {
+    event.preventDefault();
     createChat();
-}
+});
+
+$("search-chats").addEventListener("click", () => {
+    const search = $("chat-search");
+    search.hidden = !search.hidden;
+
+    if (!search.hidden) {
+        search.focus();
+    } else {
+        search.value = "";
+        renderHistory();
+    }
+});
+
+$("chat-search").addEventListener("input", event => {
+    renderHistory(event.target.value);
+});
+
+$("open-sidebar").addEventListener("click", () => {
+    if (window.innerWidth <= 700) {
+        document.body.classList.add("mobile-sidebar-open");
+    } else {
+        $("app").classList.toggle("sidebar-collapsed");
+    }
+});
+
+$("sidebar-toggle").addEventListener("click", () => {
+    if (window.innerWidth <= 700) {
+        document.body.classList.remove("mobile-sidebar-open");
+    } else {
+        $("app").classList.toggle("sidebar-collapsed");
+    }
+});
+
+$("mobile-backdrop").addEventListener("click", () => {
+    document.body.classList.remove("mobile-sidebar-open");
+});
+
+$("plus-button").addEventListener("click", () => {
+    showToast("Weitere Funktionen kommen in einer späteren Version.");
+});
+
+$("chat-form").addEventListener("submit", event => {
+    event.preventDefault();
+    sendMessage(input.value);
+});
+
+input.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+
+    if (preferences.enterMode === "enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage(input.value);
+    }
+
+    if (preferences.enterMode === "ctrl" && event.ctrlKey) {
+        event.preventDefault();
+        sendMessage(input.value);
+    }
+});
+
+input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 180) + "px";
+});
+
+window.addEventListener("resize", () => {
+    if (window.innerWidth > 700) {
+        document.body.classList.remove("mobile-sidebar-open");
+    }
+});
+
+/* Start */
+
+savePreferences();
+loadChats();
