@@ -1,3 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>FoxAI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">FOX<span>AI</span></div>
+      <button id="new-chat">＋ Neuer Chat</button>
+      <input id="chat-search" placeholder="Chats suchen...">
+      <div id="history"></div>
+      <div class="sidebar-bottom">
+        <button id="open-settings-side">Einstellungen</button>
+        <button id="clear-chats">Chats löschen</button>
+      </div>
+    </aside>
+
+    <div id="backdrop" class="backdrop"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="open-sidebar">☰</button>
+        <div class="brand">FOX<span>AI</span></div>
+        <div class="top-actions">
+          <span id="mode-indicator">Normal</span>
+          <button id="open-settings">⚙</button>
+        </div>
+      </header>
+
+      <section id="messages" class="messages"></section>
+
+      <footer class="composer-area">
+        <div class="composer">
+          <textarea id="message" rows="2"
+            placeholder="Nachricht an FoxAI..."></textarea>
+          <div class="composer-actions">
+            <label>
+              <input id="research-toggle" type="checkbox">
+              Web-Recherche
+            </label>
+            <div>
+              <button id="stop" hidden>Stop</button>
+              <button id="send" class="send-button">Senden</button>
+            </div>
+          </div>
+        </div>
+        <p class="disclaimer">FoxAI kann Fehler machen. Prüfe wichtige Informationen.</p>
+      </footer>
+    </main>
+  </div>
+
+  <section id="settings" class="settings-panel">
+    <div class="settings-content">
+      <header class="settings-header">
+        <div>
+          <h2>Einstellungen</h2>
+          <p>FoxAI personalisieren</p>
+        </div>
+        <button id="close-settings">×</button>
+      </header>
+
+      <section class="settings-section">
+        <h3>Profil</h3>
+        <label for="pref-name">Name</label>
+        <input id="pref-name" placeholder="Dein Name">
+        <div id="profile-name" hidden></div>
+        <div id="profile-avatar" hidden></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Darstellung</h3>
+        <label for="pref-font">Schriftgröße</label>
+        <select id="pref-font">
+          <option value="small">Klein</option>
+          <option value="normal">Normal</option>
+          <option value="large">Groß</option>
+        </select>
+      </section>
+
+      <section class="settings-section">
+        <h3>Verhalten</h3>
+        <label><input id="pref-enter" type="checkbox"> Enter sendet</label>
+        <label><input id="pref-research" type="checkbox"> Recherche standardmäßig aktiv</label>
+      </section>
+
+      <section class="settings-section">
+        <h3>Eigene Anweisungen</h3>
+        <textarea id="pref-instructions" rows="4"
+          placeholder="Wie soll FoxAI antworten?"></textarea>
+      </section>
+
+      <section class="settings-section">
+        <h3>18+ Zugang</h3>
+        <p>Nur für volljährige Nutzer. Bitte bestätige dein Alter.</p>
+        <div id="adult-status">Kein Zugang aktiv</div>
+        <label for="adult-dob">Geburtsdatum</label>
+        <input id="adult-dob" type="date">
+        <button id="adult-enable">Altersbestätigung senden</button>
+        <button id="adult-disable">Zugang deaktivieren</button>
+
+        <div class="developer-access">
+          <h3>Entwicklerzugang</h3>
+          <label for="adult-dev-code">Entwickler-Code</label>
+          <input id="adult-dev-code" type="password"
+            placeholder="Entwickler-Code" autocomplete="off">
+          <button id="adult-dev-unlock">Code prüfen</button>
+        </div>
+      </section>
+
+      <button id="save-settings" class="save-button">
+        Einstellungen speichern
+      </button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+  <script src="script.js"></script>
+</body>
+</html>
 ```html
 <!DOCTYPE html>
 <html lang="de">
