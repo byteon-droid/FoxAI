@@ -4,172 +4,159 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#111111">
+  <meta name="theme-color" content="#101010">
   <meta name="description" content="FoxAI – Dein KI-Assistent">
   <title>FoxAI</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
-  <div class="app">
 
-    <aside class="sidebar" id="sidebar">
+<div class="app">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
       <div class="brand">
         <div class="brand-icon">F</div>
-        <div>
-          <strong>FoxAI</strong>
-          <small>by Byteon</small>
-        </div>
-        <button class="icon-button mobile-only" id="close-sidebar" aria-label="Menü schließen">×</button>
+        <div class="brand-name">Fox<span>AI</span></div>
       </div>
-
-      <button class="primary-button new-chat" id="new-chat">
-        <span>＋</span> Neuer Chat
-      </button>
-
-      <div class="search-box">
-        <span>⌕</span>
-        <input id="chat-search" type="search" placeholder="Chats suchen">
-      </div>
-
-      <div class="history-heading">Deine Chats</div>
-      <div class="history" id="history"></div>
-
-      <div class="sidebar-bottom">
-        <button class="side-button" id="open-settings-side">
-          <span>⚙</span> Einstellungen
-        </button>
-        <div class="profile">
-          <div class="avatar">F</div>
-          <div class="profile-info">
-            <strong id="profile-name">FoxAI Nutzer</strong>
-            <small>Free</small>
-          </div>
-        </div>
-      </div>
-    </aside>
-
-    <div class="backdrop" id="backdrop"></div>
-
-    <main class="main">
-      <header class="topbar">
-        <button class="icon-button mobile-only" id="open-sidebar" aria-label="Menü öffnen">☰</button>
-        <div class="topbar-title">FoxAI <span class="online-dot"></span></div>
-        <div class="topbar-actions">
-          <span class="model-label">Qwen</span>
-          <button class="icon-button" id="open-settings-top" aria-label="Einstellungen">⚙</button>
-        </div>
-      </header>
-
-      <section class="chat-area">
-        <div class="messages" id="messages">
-          <div class="welcome-screen">
-            <div class="welcome-logo">F</div>
-            <h1>Was kann ich für dich tun?</h1>
-            <p>Frag FoxAI alles, was dich interessiert.</p>
-          </div>
-        </div>
-      </section>
-
-      <footer class="composer-area">
-        <form class="composer" id="chat-form">
-          <textarea id="message" rows="1" maxlength="12000"
-            placeholder="Nachricht an FoxAI …"></textarea>
-          <div class="composer-bottom">
-            <div class="composer-tools">
-              <label class="search-toggle">
-                <input type="checkbox" id="research-toggle">
-                <span>⌕ Websuche</span>
-              </label>
-              <span class="mode-indicator" id="mode-indicator">Standard</span>
-            </div>
-            <div class="send-actions">
-              <button type="button" class="stop-button" id="stop" hidden>Stopp</button>
-              <button type="submit" class="send-button" id="send" disabled aria-label="Senden">↑</button>
-            </div>
-          </div>
-        </form>
-        <p class="disclaimer">FoxAI kann Fehler machen. Prüfe wichtige Informationen.</p>
-      </footer>
-    </main>
-  </div>
-
-  <section class="settings-overlay" id="settings" aria-hidden="true">
-    <div class="settings-panel">
-      <header class="settings-header">
-        <div>
-          <span class="eyebrow">FOXAI</span>
-          <h2>Einstellungen</h2>
-        </div>
-        <button class="icon-button" id="close-settings" aria-label="Schließen">×</button>
-      </header>
-
-      <div class="settings-content">
-        <section class="settings-section">
-          <h3>Allgemein</h3>
-
-          <label class="field-label" for="pref-name">Anzeigename</label>
-          <input class="text-field" id="pref-name" maxlength="40" placeholder="Dein Name">
-
-          <label class="field-label" for="pref-font">Schriftgröße</label>
-          <select class="text-field" id="pref-font">
-            <option value="14">Klein</option>
-            <option value="16" selected>Normal</option>
-            <option value="18">Groß</option>
-            <option value="20">Sehr groß</option>
-          </select>
-
-          <label class="check-row">
-            <input type="checkbox" id="pref-enter" checked>
-            <span>Enter zum Senden verwenden</span>
-          </label>
-
-          <label class="check-row">
-            <input type="checkbox" id="pref-research">
-            <span>Websuche standardmäßig aktivieren</span>
-          </label>
-        </section>
-
-        <section class="settings-section">
-          <h3>Personalisierung</h3>
-          <label class="field-label" for="pref-instructions">Eigene Anweisungen</label>
-          <textarea class="text-field instructions-field" id="pref-instructions"
-            maxlength="3000" placeholder="Wie soll FoxAI antworten?"></textarea>
-        </section>
-
-        <section class="settings-section">
-          <h3>Entwickler</h3>
-          <p class="muted">Schalte den Entwicklerbereich mit deinem persönlichen Code frei.</p>
-          <label class="field-label" for="dev-code">Entwickler-Code</label>
-          <input class="text-field" id="dev-code" type="password"
-            autocomplete="off" placeholder="Entwickler-Code eingeben">
-          <div class="button-row">
-            <button class="secondary-button" id="dev-unlock">Freischalten</button>
-            <button class="secondary-button" id="dev-lock">Sperren</button>
-          </div>
-          <p class="status-text" id="dev-status">Entwicklerbereich gesperrt.</p>
-          <div class="dev-panel" id="dev-panel" hidden>
-            <h4>Entwicklerbereich aktiv</h4>
-            <p>Die Entwicklerfreischaltung ist für diese Sitzung aktiv.</p>
-            <button class="secondary-button" id="dev-copy-status">Status anzeigen</button>
-            <p id="dev-details" class="muted"></p>
-          </div>
-        </section>
-
-        <section class="settings-section">
-          <h3>Über FoxAI</h3>
-          <div class="about-row"><span>Version</span><strong>1.0.0</strong></div>
-          <div class="about-row"><span>Modell</span><strong>Qwen</strong></div>
-          <div class="about-row"><span>Entwickler</span><strong>Byteon</strong></div>
-        </section>
-      </div>
-
-      <footer class="settings-footer">
-        <button class="primary-button" id="save-settings">Änderungen speichern</button>
-      </footer>
+      <button class="icon-button mobile-close" id="close-sidebar" type="button" aria-label="Menü schließen">×</button>
     </div>
-  </section>
 
-  <div class="toast" id="toast" role="status"></div>
+    <button class="new-chat" id="new-chat" type="button">
+      <span>＋</span> Neuer Chat
+    </button>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Chatverlauf</div>
+      <input id="chat-search" type="search" placeholder="Chats durchsuchen..." autocomplete="off">
+    </div>
+
+    <div class="history" id="history"></div>
+
+    <div class="sidebar-footer">
+      <button id="open-settings-side" type="button">⚙ Einstellungen</button>
+      <button id="clear-chats" type="button">⌫ Chatverlauf löschen</button>
+      <div class="profile-name" id="profile-name">FoxAI Nutzer</div>
+    </div>
+  </aside>
+
+  <div id="backdrop"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-button" id="open-sidebar" type="button" aria-label="Menü öffnen">☰</button>
+        <div class="topbar-title">FoxAI</div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="mode-indicator">Standard</span>
+        <button class="icon-button" id="open-settings-top" type="button" aria-label="Einstellungen">⚙</button>
+      </div>
+    </header>
+
+    <section class="chat-area">
+      <div class="messages" id="messages" aria-live="polite">
+        <div class="welcome-screen">
+          <div class="welcome-logo">F</div>
+          <h1>Was kann ich für dich tun?</h1>
+          <p>Frag FoxAI alles, was dich interessiert.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="composer-area">
+      <form class="composer" id="chat-form">
+        <textarea
+          id="message"
+          rows="1"
+          placeholder="Nachricht an FoxAI..."
+          aria-label="Nachricht an FoxAI"
+        ></textarea>
+
+        <button id="stop" type="button" hidden aria-label="Antwort stoppen">■</button>
+        <button id="send" type="submit" aria-label="Nachricht senden">➤</button>
+      </form>
+
+      <div class="composer-footer">
+        <label class="research-option">
+          <input type="checkbox" id="research-toggle">
+          Websuche
+        </label>
+        <span>FoxAI kann Fehler machen. Prüfe wichtige Informationen.</span>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<!-- EINSTELLUNGEN -->
+
+<section class="settings" id="settings" aria-hidden="true">
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header class="settings-header">
+      <h2 id="settings-title">Einstellungen</h2>
+      <button class="icon-button" id="close-settings" type="button" aria-label="Schließen">×</button>
+    </header>
+
+    <div class="settings-content">
+
+      <div class="settings-group">
+        <label for="pref-name">Dein Anzeigename</label>
+        <input id="pref-name" type="text" maxlength="40" placeholder="Name">
+      </div>
+
+      <div class="settings-group">
+        <label for="pref-font">Schriftgröße</label>
+        <select id="pref-font">
+          <option value="14">Klein</option>
+          <option value="16" selected>Normal</option>
+          <option value="18">Groß</option>
+          <option value="20">Sehr groß</option>
+        </select>
+      </div>
+
+      <div class="settings-group checkbox-group">
+        <label><input id="pref-enter" type="checkbox" checked> Enter sendet Nachricht</label>
+      </div>
+
+      <div class="settings-group checkbox-group">
+        <label><input id="pref-research" type="checkbox"> Websuche standardmäßig aktivieren</label>
+      </div>
+
+      <div class="settings-group">
+        <label for="pref-instructions">Persönliche Antwortanweisungen</label>
+        <textarea id="pref-instructions" rows="5" placeholder="Wie soll FoxAI antworten?"></textarea>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <h3>Entwicklerbereich</h3>
+
+      <div class="settings-group">
+        <label for="dev-code">Entwickler-Code</label>
+        <input id="dev-code" type="password" autocomplete="off" placeholder="Code eingeben">
+        <button class="secondary-button" id="dev-unlock" type="button">Freischalten</button>
+      </div>
+
+      <div id="dev-status">Entwicklerbereich gesperrt.</div>
+
+      <div id="dev-panel" hidden>
+        <p>Der Entwicklerbereich ist freigeschaltet.</p>
+        <button class="secondary-button" id="dev-copy-status" type="button">Sitzungsdetails</button>
+        <button class="secondary-button danger-button" id="dev-lock" type="button">Sperren</button>
+        <p id="dev-details"></p>
+      </div>
+
+    </div>
+
+    <footer class="settings-footer">
+      <button class="primary-button" id="save-settings" type="button">Einstellungen speichern</button>
+    </footer>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
 </body>
 </html>
