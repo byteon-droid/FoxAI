@@ -1,7 +1,7 @@
 "use strict";
 
 /* =========================================
-   FOXAI – MAIN SCRIPT v0.5
+   FOXAI – MAIN SCRIPT v0.6
    RED & BLACK DESIGN
    BY BYTEON
 ========================================= */
@@ -10,6 +10,9 @@ const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
 const STORAGE_KEY = "foxai_chats";
 const PREFS_KEY = "foxai_preferences";
 
+const ADULT_TOKEN_KEY = "foxai_adult_token";
+const ADULT_EXPIRY_KEY = "foxai_adult_expires";
+
 const $ = id => document.getElementById(id);
 
 let chats = [];
@@ -17,6 +20,9 @@ let activeChatId = null;
 let isSending = false;
 let activeRequestController = null;
 let toastTimer = null;
+
+let adultToken = localStorage.getItem(ADULT_TOKEN_KEY) || "";
+let adultTokenExpiresAt = Number(localStorage.getItem(ADULT_EXPIRY_KEY) || 0);
 
 const defaults = {
     fontSize: "14",
@@ -36,6 +42,71 @@ try {
     };
 } catch {
     preferences = { ...defaults };
+}
+
+/* =========================================
+   ADULT MODE – TOKEN
+========================================= */
+
+function getValidAdultToken() {
+    if (
+        !adultToken ||
+        !adultTokenExpiresAt ||
+        Date.now() >= adultTokenExpiresAt
+    ) {
+        clearAdultToken();
+        return "";
+    }
+
+    return adultToken;
+}
+
+function clearAdultToken() {
+    adultToken = "";
+    adultTokenExpiresAt = 0;
+
+    localStorage.removeItem(ADULT_TOKEN_KEY);
+    localStorage.removeItem(ADULT_EXPIRY_KEY);
+}
+
+async function requestAdultUnlock(payload) {
+    const response = await fetch(`${WORKER_URL}/adult/unlock`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok || !data.success || !data.token) {
+        throw new Error(
+            data.error || "Die Freischaltung ist fehlgeschlagen."
+        );
+    }
+
+    let expiry = Number(data.expiresAt || 0);
+
+    // Unix-Zeit in Sekunden in Millisekunden umwandeln.
+    if (expiry > 0 && expiry < 1000000000000) {
+        expiry *= 1000;
+    }
+
+    if (!expiry) {
+        expiry = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    }
+
+    adultToken = data.token;
+    adultTokenExpiresAt = expiry;
+
+    localStorage.setItem(ADULT_TOKEN_KEY, adultToken);
+    localStorage.setItem(ADULT_EXPIRY_KEY, String(expiry));
+}
+
+function disableAdultMode() {
+    clearAdultToken();
+    showToast("18+-Modus wurde deaktiviert.");
 }
 
 /* =========================================
@@ -623,7 +694,8 @@ async function sendMessage(text) {
             signal: controller.signal,
             body: JSON.stringify({
                 messages: requestMessages,
-                search: isResearchRequest(userMessage)
+                search: isResearchRequest(userMessage),
+                adultToken: getValidAdultToken() || null
             })
         });
 
@@ -733,6 +805,7 @@ function openSettings() {
         { name: "Personalisierung", icon: "◉", description: "Passe FoxAI an dich an" },
         { name: "KI-Modell", icon: "✧", description: "Informationen zur KI" },
         { name: "Recherche", icon: "⌕", description: "Internet und Quellen" },
+        { name: "18+-Modus", icon: "18+", description: "Optionale Altersfreigabe" },
         { name: "Datenschutz", icon: "◇", description: "Speicherung und Privatsphäre" },
         { name: "Chats", icon: "▤", description: "Chatverlauf verwalten" },
         { name: "Konto", icon: "○", description: "Dein lokales Profil" },
@@ -872,6 +945,87 @@ function openSettings() {
             `;
         }
 
+        if (activeTab === "18+-Modus") {
+            const active = !!getValidAdultToken();
+
+            return `
+                <div class="settings-section-title">18+-Modus</div>
+
+                ${settingRow(
+                    "Status",
+                    active
+                        ? "Der Modus ist freigeschaltet."
+                        : "Der Modus ist ausgeschaltet.",
+                    `
+                        <span class="settings-value">
+                            ${active ? "Freigeschaltet" : "Ausgeschaltet"}
+                        </span>
+                    `
+                )}
+
+                <div class="setting-block">
+                    <label for="adult-birthdate">
+                        Freischaltung mit Geburtsdatum
+                    </label>
+
+                    <p class="setting-description">
+                        Gib dein Geburtsdatum zur Alters-Selbstauskunft ein.
+                    </p>
+
+                    <input
+                        id="adult-birthdate"
+                        type="date"
+                        autocomplete="bday"
+                    >
+
+                    <button
+                        class="settings-button primary"
+                        id="adult-unlock-birthdate">
+                        Mit Geburtsdatum freischalten
+                    </button>
+                </div>
+
+                <div class="setting-block">
+                    <label for="adult-developer-code">
+                        Entwicklerfreigabe
+                    </label>
+
+                    <p class="setting-description">
+                        Entwicklercode eingeben. Die Prüfung erfolgt auf dem Server.
+                    </p>
+
+                    <input
+                        id="adult-developer-code"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="Entwicklercode"
+                    >
+
+                    <button
+                        class="settings-button"
+                        id="adult-unlock-developer">
+                        Als Entwickler freischalten
+                    </button>
+                </div>
+
+                ${active ? `
+                    <div class="setting-block">
+                        <button
+                            class="settings-button danger"
+                            id="adult-disable">
+                            18+-Modus deaktivieren
+                        </button>
+                    </div>
+                ` : ""}
+
+                <p class="settings-note">
+                    Die Geburtsdatum-Eingabe ist eine Selbstauskunft
+                    und keine unabhängige Altersverifikation.
+                    Der Freischaltungstoken wird lokal im Browser gespeichert.
+                </p>
+            `;
+        }
+
         if (activeTab === "Datenschutz") {
             return `
                 <div class="settings-section-title">Deine Daten</div>
@@ -928,7 +1082,7 @@ function openSettings() {
             </div>
 
             ${settingRow("Version", "Aktuelle Entwicklungsfassung.", `
-                <span class="settings-value">v0.5</span>
+                <span class="settings-value">v0.6</span>
             `)}
 
             ${settingRow("Website", "FoxAI auf GitHub Pages.", `
@@ -1064,6 +1218,74 @@ function openSettings() {
             dialog.close();
         });
 
+        /* 18+-FREISCHALTUNG MIT GEBURTSDATUM */
+
+        dialog.querySelector("#adult-unlock-birthdate")?.addEventListener("click", async event => {
+            const button = event.currentTarget;
+            const birthDate = dialog.querySelector("#adult-birthdate")?.value;
+
+            if (!birthDate) {
+                showToast("Bitte gib dein Geburtsdatum ein.");
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = "Prüfe …";
+
+            try {
+                await requestAdultUnlock({ birthDate });
+
+                showToast("Freischaltung erfolgreich.");
+                render();
+
+            } catch (error) {
+                console.error("Altersfreigabe:", error);
+                showToast(error.message);
+
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        /* 18+-FREISCHALTUNG MIT ENTWICKLERCODE */
+
+        dialog.querySelector("#adult-unlock-developer")?.addEventListener("click", async event => {
+            const button = event.currentTarget;
+            const codeInput = dialog.querySelector("#adult-developer-code");
+            const developerCode = codeInput?.value.trim();
+
+            if (!developerCode) {
+                showToast("Bitte gib den Entwicklercode ein.");
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = "Prüfe …";
+
+            try {
+                await requestAdultUnlock({ developerCode });
+
+                if (codeInput) codeInput.value = "";
+
+                showToast("Entwicklerfreigabe erfolgreich.");
+                render();
+
+            } catch (error) {
+                console.error("Entwicklerfreigabe:", error);
+                showToast(error.message);
+
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        /* 18+-MODUS DEAKTIVIEREN */
+
+        dialog.querySelector("#adult-disable")?.addEventListener("click", () => {
+            disableAdultMode();
+            render();
+        });
+
         dialog.querySelector("#settings-search").addEventListener("input", event => {
             searchQuery = event.target.value.toLowerCase().trim();
 
@@ -1091,7 +1313,7 @@ function openSettings() {
 }
 
 /* =========================================
-   SIDEBAR – FOXAI v0.5
+   SIDEBAR – FOXAI v0.6
 ========================================= */
 
 function openMobileSidebar() {
@@ -1207,5 +1429,6 @@ window.addEventListener("resize", () => {
    START
 ========================================= */
 
+getValidAdultToken();
 savePreferences();
 loadChats();
