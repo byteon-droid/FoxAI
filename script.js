@@ -1,238 +1,88 @@
-```javascript
 "use strict";
 
 /* =========================================
-   FOXAI – MAIN SCRIPT v0.7
+   FOXAI v0.7
    RED & BLACK DESIGN
-   BY BYTEON
+   Developed by Byteon
 ========================================= */
 
 const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
 
 const STORAGE_KEY = "foxai_chats";
 const PREFS_KEY = "foxai_preferences";
-const ADULT_TOKEN_KEY = "foxai_adult_token";
-const ADULT_EXPIRY_KEY = "foxai_adult_expires";
 
-const $ = id => document.getElementById(id);
-
-let chats = [];
-let activeChatId = null;
-let isSending = false;
-let activeRequestController = null;
-let toastTimer = null;
-
-let adultToken = localStorage.getItem(ADULT_TOKEN_KEY) || "";
-let adultTokenExpiresAt = Number(localStorage.getItem(ADULT_EXPIRY_KEY) || 0);
-
-const defaults = {
-    fontSize: "14",
-    enterMode: "enter",
-    research: true,
-    username: "Benutzer",
-    instructions: "",
-    saveChats: true
+const DEFAULT_PREFERENCES = {
+  username: "Simon",
+  fontSize: "medium",
+  enterMode: "send",
+  research: false,
+  saveChats: true,
+  instructions: ""
 };
 
-let preferences = { ...defaults };
+const $ = (id) => document.getElementById(id);
 
-try {
-    preferences = {
-        ...defaults,
-        ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")
-    };
-} catch {
-    preferences = { ...defaults };
-}
+const elements = {
+  sidebar: $("sidebar"),
+  backdrop: $("mobile-backdrop"),
+  history: $("chat-history"),
+  messages: $("messages"),
+  welcome: $("welcome"),
+  input: $("message"),
+  form: $("chat-form"),
+  send: $("send"),
+  stop: $("stop"),
+  toast: $("toast"),
+  search: $("chat-search"),
+  settingsDialog: $("settings-dialog")
+};
 
-/* =========================================
-   ADULT MODE
-========================================= */
+let chats = [];
+let currentChatId = null;
+let isLoading = false;
+let activeController = null;
+let toastTimer = null;
 
-function getValidAdultToken() {
-    if (
-        !adultToken ||
-        !adultTokenExpiresAt ||
-        Date.now() >= adultTokenExpiresAt
-    ) {
-        clearAdultToken();
-        return "";
-    }
-
-    return adultToken;
-}
-
-function clearAdultToken() {
-    adultToken = "";
-    adultTokenExpiresAt = 0;
-
-    localStorage.removeItem(ADULT_TOKEN_KEY);
-    localStorage.removeItem(ADULT_EXPIRY_KEY);
-}
-
-async function requestAdultUnlock(payload) {
-    const response = await fetch(`${WORKER_URL}/adult/unlock`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload)
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok || !data.success || !data.token) {
-        throw new Error(data.error || "Freischaltung fehlgeschlagen.");
-    }
-
-    let expiry = Number(data.expiresAt || 0);
-
-    if (expiry > 0 && expiry < 1000000000000) {
-        expiry *= 1000;
-    }
-
-    if (!expiry || expiry <= Date.now()) {
-        throw new Error("Der Server hat kein gültiges Ablaufdatum geliefert.");
-    }
-
-    adultToken = data.token;
-    adultTokenExpiresAt = expiry;
-
-    localStorage.setItem(ADULT_TOKEN_KEY, adultToken);
-    localStorage.setItem(ADULT_EXPIRY_KEY, String(expiry));
-}
-
-function disableAdultMode() {
-    clearAdultToken();
-    showToast("18+-Modus wurde deaktiviert.");
-}
+let preferences = loadPreferences();
 
 /* =========================================
-   HELPERS
+   STORAGE
 ========================================= */
 
-function createId() {
-    return crypto.randomUUID
-        ? crypto.randomUUID()
-        : Date.now().toString(36) + Math.random().toString(36).slice(2);
+function loadPreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY));
+    return { ...DEFAULT_PREFERENCES, ...(saved || {}) };
+  } catch {
+    return { ...DEFAULT_PREFERENCES };
+  }
 }
-
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[char]);
-}
-
-function formatDate(timestamp) {
-    const date = new Date(timestamp || Date.now());
-    const today = new Date();
-    const yesterday = new Date();
-
-    yesterday.setDate(today.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) return "Heute";
-    if (date.toDateString() === yesterday.toDateString()) return "Gestern";
-
-    return date.toLocaleDateString("de-DE", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric"
-    });
-}
-
-function getChatDate(chat) {
-    return chat.updated || chat.created || Date.now();
-}
-
-/* =========================================
-   PREFERENCES
-========================================= */
 
 function savePreferences() {
-    try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
-    } catch (error) {
-        console.error(error);
-        showToast("Einstellungen konnten nicht gespeichert werden.");
-    }
-
-    document.documentElement.style.setProperty(
-        "--chat-font-size",
-        (preferences.fontSize || "14") + "px"
-    );
-
-    const name = preferences.username || "Benutzer";
-
-    if ($("account-name")) {
-        $("account-name").textContent = name;
-    }
-
-    if ($("account-avatar")) {
-        $("account-avatar").textContent = name.charAt(0).toUpperCase();
-    }
-}
-
-/* =========================================
-   CHAT STORAGE
-========================================= */
-
-function saveChats() {
-    if (!preferences.saveChats) return;
-
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
-    } catch (error) {
-        console.error(error);
-        showToast("Chat-Speicherung fehlgeschlagen.");
-    }
+  localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
 }
 
 function loadChats() {
-    try {
-        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-
-        chats = Array.isArray(stored)
-            ? stored.filter(chat =>
-                chat &&
-                typeof chat.id === "string" &&
-                Array.isArray(chat.messages)
-            )
-            : [];
-    } catch {
-        chats = [];
-    }
-
-    chats.forEach(chat => {
-        chat.title = chat.title || "Neuer Chat";
-        chat.created = chat.created || Date.now();
-        chat.updated = chat.updated || chat.created;
-
-        chat.messages = chat.messages.filter(message =>
-            message &&
-            ["user", "assistant"].includes(message.role) &&
-            typeof message.content === "string"
-        );
-    });
-
-    chats.sort((a, b) => getChatDate(b) - getChatDate(a));
-
-    if (!chats.length) {
-        createChat();
-        return;
-    }
-
-    activeChatId = chats[0].id;
-
-    renderHistory();
-    renderChat();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
 }
 
-function activeChat() {
-    return chats.find(chat => chat.id === activeChatId);
+function saveChats() {
+  if (!preferences.saveChats) return;
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  } catch {
+    showToast("Speicher voll. Einige Chats konnten nicht gespeichert werden.");
+  }
+}
+
+function createId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 /* =========================================
@@ -240,569 +90,697 @@ function activeChat() {
 ========================================= */
 
 function createChat() {
-    if (isSending) {
-        showToast("Bitte warte, bis FoxAI fertig ist.");
-        return;
-    }
+  const chat = {
+    id: createId(),
+    title: "Neuer Chat",
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
 
-    const chat = {
-        id: createId(),
-        title: "Neuer Chat",
-        messages: [],
-        created: Date.now(),
-        updated: Date.now()
-    };
+  chats.unshift(chat);
+  currentChatId = chat.id;
 
-    chats.unshift(chat);
-    activeChatId = chat.id;
+  saveChats();
+  renderHistory();
+  renderMessages();
 
-    saveChats();
-    renderHistory();
-    renderChat();
+  elements.input.focus();
+  closeSidebar();
+}
 
-    $("message")?.focus();
-    closeMobileSidebar();
+function getCurrentChat() {
+  return chats.find(chat => chat.id === currentChatId);
 }
 
 function selectChat(id) {
-    if (isSending) {
-        showToast("Bitte warte, bis FoxAI fertig ist.");
-        return;
-    }
+  if (isLoading) {
+    showToast("Bitte warte, bis die aktuelle Antwort fertig ist.");
+    return;
+  }
 
-    if (!chats.some(chat => chat.id === id)) return;
+  if (!chats.some(chat => chat.id === id)) return;
 
-    activeChatId = id;
-
-    renderHistory();
-    renderChat();
-    closeMobileSidebar();
+  currentChatId = id;
+  renderHistory();
+  renderMessages();
+  closeSidebar();
 }
 
 function renameChat(id) {
-    const chat = chats.find(c => c.id === id);
-    if (!chat) return;
+  const chat = chats.find(item => item.id === id);
+  if (!chat) return;
 
-    const name = prompt("Neuer Chatname:", chat.title);
-    if (name === null) return;
+  const title = prompt("Neuer Chatname:", chat.title);
 
-    const cleaned = name.trim();
+  if (title === null) return;
 
-    if (!cleaned) {
-        showToast("Der Chatname darf nicht leer sein.");
-        return;
-    }
+  const cleanTitle = title.trim().slice(0, 70);
+  if (!cleanTitle) return;
 
-    chat.title = cleaned.slice(0, 80);
-    chat.updated = Date.now();
+  chat.title = cleanTitle;
+  chat.updatedAt = Date.now();
 
-    saveChats();
-    renderHistory();
-    showToast("Chat umbenannt.");
+  saveChats();
+  renderHistory();
 }
 
 function deleteChat(id) {
-    if (isSending) {
-        showToast("Bitte warte, bis FoxAI fertig ist.");
-        return;
-    }
+  const chat = chats.find(item => item.id === id);
+  if (!chat) return;
 
-    const chat = chats.find(c => c.id === id);
-    if (!chat) return;
+  if (!confirm(`Chat "${chat.title}" wirklich löschen?`)) return;
 
-    if (!confirm(`Chat „${chat.title}“ löschen?`)) return;
+  chats = chats.filter(item => item.id !== id);
 
-    chats = chats.filter(c => c.id !== id);
+  if (currentChatId === id) {
+    currentChatId = chats[0]?.id || null;
+  }
 
-    if (activeChatId === id) {
-        activeChatId = chats[0]?.id || null;
-    }
+  saveChats();
+  renderHistory();
+  renderMessages();
 
-    if (!activeChatId) {
-        saveChats();
-        createChat();
-        return;
-    }
+  showToast("Chat gelöscht.");
+}
 
-    saveChats();
-    renderHistory();
-    renderChat();
-    showToast("Chat gelöscht.");
+function deleteAllChats() {
+  if (!confirm("Möchtest du wirklich alle Chats löschen?")) return;
+
+  chats = [];
+  currentChatId = null;
+
+  saveChats();
+  renderHistory();
+  renderMessages();
+
+  elements.settingsDialog.close();
+  showToast("Alle Chats wurden gelöscht.");
 }
 
 /* =========================================
-   CHAT HISTORY
+   HISTORY
 ========================================= */
 
-function renderHistory(filter = "") {
-    const history = $("chat-history");
-    if (!history) return;
+function renderHistory() {
+  const query = elements.search.value.trim().toLowerCase();
 
-    history.innerHTML = "";
+  elements.history.replaceChildren();
 
-    const query = filter.toLowerCase().trim();
+  const filtered = chats.filter(chat => {
+    return chat.title.toLowerCase().includes(query);
+  });
 
-    const sortedChats = [...chats].sort(
-        (a, b) => getChatDate(b) - getChatDate(a)
-    );
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "history-empty";
+    empty.textContent = query ? "Keine passenden Chats." : "Noch keine Chats vorhanden.";
+    elements.history.appendChild(empty);
+    return;
+  }
 
-    let lastGroup = "";
+  const groups = {
+    "Heute": [],
+    "Gestern": [],
+    "Letzte 7 Tage": [],
+    "Älter": []
+  };
 
-    sortedChats.forEach(chat => {
-        const matches =
-            chat.title.toLowerCase().includes(query) ||
-            chat.messages.some(message =>
-                message.content.toLowerCase().includes(query)
-            );
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
 
-        if (!matches) return;
+  filtered.sort((a, b) => b.updatedAt - a.updatedAt);
 
-        const group = formatDate(getChatDate(chat));
+  filtered.forEach(chat => {
+    const date = new Date(chat.updatedAt);
 
-        if (group !== lastGroup) {
-            const heading = document.createElement("div");
-            heading.className = "history-date";
-            heading.textContent = group;
-            history.appendChild(heading);
-            lastGroup = group;
-        }
+    if (date >= today) {
+      groups["Heute"].push(chat);
+    } else if (date >= yesterday) {
+      groups["Gestern"].push(chat);
+    } else if (Date.now() - chat.updatedAt < 7 * 86400000) {
+      groups["Letzte 7 Tage"].push(chat);
+    } else {
+      groups["Älter"].push(chat);
+    }
+  });
 
-        const row = document.createElement("div");
-        row.className = "history-row";
+  Object.entries(groups).forEach(([name, items]) => {
+    if (!items.length) return;
 
-        if (chat.id === activeChatId) {
-            row.classList.add("active");
-        }
+    const group = document.createElement("div");
+    group.className = "history-group";
 
-        const title = document.createElement("button");
-        title.className = "history-title";
-        title.textContent = chat.title;
-        title.title = chat.title;
-        title.addEventListener("click", () => selectChat(chat.id));
+    const heading = document.createElement("div");
+    heading.className = "history-group-title";
+    heading.textContent = name;
 
-        const rename = document.createElement("button");
-        rename.className = "history-action";
-        rename.textContent = "✎";
-        rename.title = "Umbenennen";
-        rename.setAttribute("aria-label", "Chat umbenennen");
-        rename.addEventListener("click", () => renameChat(chat.id));
+    group.appendChild(heading);
 
-        const remove = document.createElement("button");
-        remove.className = "history-action";
-        remove.textContent = "×";
-        remove.title = "Löschen";
-        remove.setAttribute("aria-label", "Chat löschen");
-        remove.addEventListener("click", () => deleteChat(chat.id));
+    items.forEach(chat => {
+      const item = document.createElement("div");
+      item.className = "history-item" +
+        (chat.id === currentChatId ? " active" : "");
 
-        row.append(title, rename, remove);
-        history.appendChild(row);
+      const title = document.createElement("span");
+      title.className = "history-item-title";
+      title.textContent = chat.title;
+      title.title = chat.title;
+
+      title.addEventListener("click", () => selectChat(chat.id));
+
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "history-delete";
+      deleteButton.type = "button";
+      deleteButton.textContent = "×";
+      deleteButton.title = "Chat löschen";
+
+      deleteButton.addEventListener("click", event => {
+        event.stopPropagation();
+        deleteChat(chat.id);
+      });
+
+      item.addEventListener("click", () => selectChat(chat.id));
+      item.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        renameChat(chat.id);
+      });
+
+      item.append(title, deleteButton);
+      group.appendChild(item);
     });
 
-    if (!history.children.length) {
-        const empty = document.createElement("div");
-        empty.className = "history-empty";
-        empty.textContent = query
-            ? "Keine passenden Chats gefunden."
-            : "Noch keine Chats vorhanden.";
-
-        history.appendChild(empty);
-    }
+    elements.history.appendChild(group);
+  });
 }
 
 /* =========================================
-   MARKDOWN
+   MESSAGE RENDERING
 ========================================= */
 
-function renderMarkdown(text) {
-    let html;
+function renderMessages() {
+  elements.messages.replaceChildren();
 
-    try {
-        html = window.marked
-            ? window.marked.parse(text || "")
-            : escapeHTML(text).replace(/\n/g, "<br>");
-    } catch {
-        html = escapeHTML(text).replace(/\n/g, "<br>");
-    }
+  const chat = getCurrentChat();
 
-    if (window.DOMPurify) {
-        return window.DOMPurify.sanitize(html);
-    }
+  if (!chat || !chat.messages.length) {
+    elements.messages.appendChild(createWelcome());
+    return;
+  }
 
-    return escapeHTML(text).replace(/\n/g, "<br>");
+  chat.messages.forEach(message => {
+    addMessageToDOM(message.role, message.content);
+  });
+
+  scrollToBottom();
 }
 
-/* =========================================
-   CHAT RENDERING
-========================================= */
+function createWelcome() {
+  const welcome = document.createElement("div");
+  welcome.className = "welcome";
+  welcome.id = "welcome";
 
-function renderChat() {
-    const messagesBox = $("messages");
-    const welcome = $("welcome");
-    const chatBox = $("chat");
+  const logo = document.createElement("div");
+  logo.className = "welcome-logo";
+  logo.textContent = "F";
 
-    if (!messagesBox) return;
+  const heading = document.createElement("h1");
+  heading.textContent = "Was möchtest du wissen?";
 
-    messagesBox.innerHTML = "";
+  const description = document.createElement("p");
+  description.textContent = "Dein persönlicher KI-Assistent.";
 
-    const chat = activeChat();
+  const suggestions = document.createElement("div");
+  suggestions.className = "suggestions";
 
-    if (!chat) {
-        if (welcome) welcome.hidden = false;
-        return;
-    }
+  const options = [
+    ["⌘", "Technik entdecken", "Neue Technologien verstehen",
+      "Erkläre mir ein interessantes technisches Thema."],
+    ["✦", "Ideen entwickeln", "Gemeinsam kreativ werden",
+      "Hilf mir, eine Idee weiterzuentwickeln."],
+    ["⌕", "Informationen finden", "Wissen und Recherche",
+      "Fasse die wichtigsten Nachrichten zusammen."]
+  ];
 
-    if (welcome) {
-        welcome.hidden = chat.messages.length > 0;
-    }
+  options.forEach(([icon, title, subtitle, prompt]) => {
+    const button = document.createElement("button");
+    button.className = "suggestion";
+    button.type = "button";
 
-    chat.messages.forEach(message => {
-        const wrapper = document.createElement("div");
-        wrapper.className = "message " + message.role;
+    const symbol = document.createElement("span");
+    symbol.textContent = icon;
 
-        const content = document.createElement("div");
-        content.className = "message-content";
-        content.innerHTML = renderMarkdown(message.content);
+    const content = document.createElement("div");
 
-        wrapper.appendChild(content);
+    const strong = document.createElement("strong");
+    strong.textContent = title;
 
-        if (
-            message.role === "assistant" &&
-            Array.isArray(message.sources) &&
-            message.sources.length
-        ) {
-            const sources = document.createElement("div");
-            sources.className = "sources";
+    const small = document.createElement("small");
+    small.textContent = subtitle;
 
-            const heading = document.createElement("div");
-            heading.className = "sources-title";
-            heading.textContent = "Quellen";
-            sources.appendChild(heading);
+    content.append(strong, small);
+    button.append(symbol, content);
 
-            message.sources.forEach(source => {
-                try {
-                    const url = new URL(source.url);
-
-                    if (!["http:", "https:"].includes(url.protocol)) return;
-
-                    const link = document.createElement("a");
-                    link.className = "source-link";
-                    link.href = url.href;
-                    link.target = "_blank";
-                    link.rel = "noopener noreferrer";
-                    link.textContent = source.title || url.hostname;
-
-                    sources.appendChild(link);
-                } catch {
-                    // Ungültige Quelle ignorieren.
-                }
-            });
-
-            if (sources.children.length > 1) {
-                wrapper.appendChild(sources);
-            }
-        }
-
-        messagesBox.appendChild(wrapper);
+    button.addEventListener("click", () => {
+      elements.input.value = prompt;
+      autoResizeInput();
+      sendMessage();
     });
 
-    if (chatBox) {
-        chatBox.scrollTop = chatBox.scrollHeight;
-    }
+    suggestions.appendChild(button);
+  });
+
+  welcome.append(logo, heading, description, suggestions);
+
+  return welcome;
 }
 
-/* =========================================
-   RESEARCH
-========================================= */
+function addMessageToDOM(role, content) {
+  const row = document.createElement("div");
+  row.className = `message-row ${role}`;
 
-function isResearchRequest(text) {
-    if (!preferences.research) return false;
+  if (role === "assistant") {
+    const avatar = document.createElement("div");
+    avatar.className = "message-avatar";
+    avatar.textContent = "F";
+    row.appendChild(avatar);
+  }
 
-    const terms = [
-        "recherchiere",
-        "recherche",
-        "recherchieren",
-        "internet",
-        "websuche",
-        "aktuell",
-        "aktuelle",
-        "aktuelles",
-        "heute",
-        "neueste",
-        "nachrichten",
-        "news",
-        "quelle",
-        "quellen",
-        "online",
-        "was ist passiert",
-        "stimmt das",
-        "überprüfe",
-        "prüfe",
-        "vergleiche",
-        "suche im internet",
-        "suche online",
-        "stand heute"
-    ];
+  const body = document.createElement("div");
+  body.className = "message-content";
 
-    const lower = text.toLowerCase();
+  if (role === "user") {
+    body.textContent = content;
+  } else {
+    body.innerHTML = renderMarkdown(content);
+  }
 
-    return terms.some(term => lower.includes(term));
+  row.appendChild(body);
+  elements.messages.appendChild(row);
+
+  return row;
 }
 
-/* =========================================
-   TOAST
-========================================= */
+function renderMarkdown(content) {
+  if (!window.marked || !window.DOMPurify) {
+    const safe = document.createElement("div");
+    safe.textContent = content;
+    return safe.innerHTML;
+  }
 
-function showToast(message) {
-    const toast = $("toast");
-    if (!toast) return;
+  const html = marked.parse(content, {
+    breaks: true,
+    gfm: true
+  });
 
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    clearTimeout(toastTimer);
-
-    toastTimer = setTimeout(() => {
-        toast.classList.remove("show");
-    }, 3000);
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true }
+  });
 }
 
-/* =========================================
-   LOADING
-========================================= */
+function showTypingIndicator() {
+  const row = document.createElement("div");
+  row.className = "message-row assistant";
+  row.id = "typing-indicator";
 
-function showLoading() {
-    const messages = $("messages");
-    if (!messages) return;
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = "F";
 
-    removeLoading();
+  const indicator = document.createElement("div");
+  indicator.className = "typing-indicator";
 
-    const loading = document.createElement("div");
-    loading.className = "message assistant loading-message";
-    loading.id = "loading-message";
+  for (let i = 0; i < 3; i++) {
+    indicator.appendChild(document.createElement("span"));
+  }
 
-    const label = document.createElement("span");
-    label.textContent = "FoxAI denkt nach";
+  row.append(avatar, indicator);
+  elements.messages.appendChild(row);
 
-    const dots = document.createElement("span");
-    dots.className = "loading-dots";
-
-    for (let i = 0; i < 3; i++) {
-        dots.appendChild(document.createElement("span"));
-    }
-
-    loading.append(label, dots);
-    messages.appendChild(loading);
-
-    const chat = $("chat");
-    if (chat) chat.scrollTop = chat.scrollHeight;
+  scrollToBottom();
 }
 
-function removeLoading() {
-    $("loading-message")?.remove();
+function removeTypingIndicator() {
+  $("typing-indicator")?.remove();
 }
 
-/* =========================================
-   SEND BUTTON
-========================================= */
-
-function setSendButtonSending(sending) {
-    const button = $("send");
-    if (!button) return;
-
-    button.disabled = false;
-    button.textContent = sending ? "×" : "↑";
-    button.title = sending ? "Antwort abbrechen" : "Nachricht senden";
-
-    button.setAttribute(
-        "aria-label",
-        sending ? "Antwort abbrechen" : "Nachricht senden"
-    );
-
-    button.classList.toggle("stop-button", sending);
+function scrollToBottom() {
+  requestAnimationFrame(() => {
+    elements.messages.scrollTop = elements.messages.scrollHeight;
+  });
 }
 
 /* =========================================
    SEND MESSAGE
 ========================================= */
 
-async function sendMessage(text) {
-    if (isSending) {
-        activeRequestController?.abort();
-        return;
+async function sendMessage() {
+  if (isLoading) return;
+
+  const text = elements.input.value.trim();
+  if (!text) return;
+
+  let chat = getCurrentChat();
+
+  if (!chat) {
+    createChat();
+    chat = getCurrentChat();
+  }
+
+  if (!chat) return;
+
+  const userMessage = {
+    role: "user",
+    content: text
+  };
+
+  chat.messages.push(userMessage);
+
+  if (chat.messages.length === 1) {
+    chat.title = text.length > 42
+      ? text.slice(0, 42).trim() + "…"
+      : text;
+  }
+
+  chat.updatedAt = Date.now();
+
+  elements.input.value = "";
+  autoResizeInput();
+
+  renderHistory();
+  addMessageToDOM("user", text);
+  showTypingIndicator();
+
+  isLoading = true;
+  activeController = new AbortController();
+
+  updateSendState();
+
+  const timeout = setTimeout(() => {
+    activeController?.abort();
+  }, 60000);
+
+  try {
+    const messages = chat.messages.map(message => ({
+      role: message.role,
+      content: message.content
+    }));
+
+    if (preferences.instructions.trim()) {
+      messages.unshift({
+        role: "system",
+        content: preferences.instructions.trim()
+      });
     }
 
-    if (!text || !text.trim()) return;
-
-    const chat = activeChat();
-    if (!chat) return;
-
-    const userMessage = text.trim();
-
-    chat.messages.push({
-        role: "user",
-        content: userMessage
+    const response = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messages,
+        search: $("research-toggle").classList.contains("active") ||
+          preferences.research
+      }),
+      signal: activeController.signal
     });
 
-    if (chat.title === "Neuer Chat") {
-        chat.title = userMessage.length > 42
-            ? userMessage.slice(0, 42).trim() + "…"
-            : userMessage;
+    if (!response.ok) {
+      let errorMessage = `Serverfehler (${response.status})`;
+
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.error || errorData.message || errorMessage;
+      } catch {
+        // Standardfehler verwenden.
+      }
+
+      throw new Error(errorMessage);
     }
 
-    chat.updated = Date.now();
+    const data = await response.json();
 
-    const input = $("message");
+    const answer =
+      data.response ||
+      data.answer ||
+      data.content ||
+      data.message ||
+      data.choices?.[0]?.message?.content;
 
-    if (input) {
-        input.value = "";
-        input.style.height = "auto";
+    if (typeof answer !== "string" || !answer.trim()) {
+      throw new Error("FoxAI hat keine gültige Antwort zurückgegeben.");
     }
+
+    chat.messages.push({
+      role: "assistant",
+      content: answer
+    });
+
+    chat.updatedAt = Date.now();
 
     saveChats();
+    removeTypingIndicator();
+    addMessageToDOM("assistant", answer);
     renderHistory();
-    renderChat();
+    scrollToBottom();
 
-    isSending = true;
-    activeRequestController = new AbortController();
+  } catch (error) {
+    removeTypingIndicator();
 
-    const controller = activeRequestController;
-    let timedOut = false;
+    if (error.name === "AbortError") {
+      showToast("Anfrage wurde gestoppt oder hat das Zeitlimit erreicht.");
+    } else {
+      console.error("FoxAI:", error);
 
-    setSendButtonSending(true);
-    showLoading();
+      addMessageToDOM(
+        "assistant",
+        `**Fehler:** ${error.message || "Verbindung fehlgeschlagen."}\n\nBitte überprüfe deine Verbindung und versuche es erneut.`
+      );
 
-    const timeout = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-    }, 60000);
-
-    try {
-        const requestMessages = chat.messages.slice(-40);
-
-        if (preferences.instructions.trim()) {
-            requestMessages.unshift({
-                role: "system",
-                content:
-                    "Zusätzliche Nutzeranweisungen:\n" +
-                    preferences.instructions
-            });
-        }
-
-        const response = await fetch(WORKER_URL, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            signal: controller.signal,
-            body: JSON.stringify({
-                messages: requestMessages,
-                search: isResearchRequest(userMessage),
-                adultToken: getValidAdultToken() || null
-            })
-        });
-
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            throw new Error(
-                data.error || `Serverfehler ${response.status}`
-            );
-        }
-
-        if (!data.reply || typeof data.reply !== "string") {
-            throw new Error("FoxAI hat keine gültige Antwort erhalten.");
-        }
-
-        chat.messages.push({
-            role: "assistant",
-            content: data.reply,
-            searched: data.searched === true,
-            sources: Array.isArray(data.sources) ? data.sources : []
-        });
-
-        if (data.searchError) {
-            showToast("Recherche: " + data.searchError);
-        }
-
-    } catch (error) {
-        console.error("FoxAI Anfrage:", error);
-
-        if (error.name === "AbortError") {
-            showToast(
-                timedOut
-                    ? "Zeitüberschreitung: FoxAI hat zu lange gebraucht."
-                    : "Antwort wurde abgebrochen."
-            );
-        } else {
-            chat.messages.push({
-                role: "assistant",
-                content:
-                    "Die Verbindung zu FoxAI ist fehlgeschlagen.\n\n" +
-                    "**Fehler:** " + error.message
-            });
-        }
-
-    } finally {
-        clearTimeout(timeout);
-
-        removeLoading();
-
-        isSending = false;
-        activeRequestController = null;
-
-        setSendButtonSending(false);
-
-        chat.updated = Date.now();
-
-        saveChats();
-        renderHistory();
-
-        if (activeChatId === chat.id) renderChat();
-
-        $("message")?.focus();
+      showToast("FoxAI konnte nicht antworten.");
     }
+  } finally {
+    clearTimeout(timeout);
+    isLoading = false;
+    activeController = null;
+    updateSendState();
+    saveChats();
+    scrollToBottom();
+  }
+}
+
+function updateSendState() {
+  elements.send.hidden = isLoading;
+  elements.stop.hidden = !isLoading;
+  elements.input.disabled = isLoading;
+}
+
+function stopGeneration() {
+  if (activeController) {
+    activeController.abort();
+  }
 }
 
 /* =========================================
-   EXPORT
+   INPUT
 ========================================= */
 
-function exportChats() {
-    const blob = new Blob(
-        [JSON.stringify(chats, null, 2)],
-        { type: "application/json" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "FoxAI-Chats.json";
-    link.click();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-    showToast("Chat-Export erstellt.");
+function autoResizeInput() {
+  elements.input.style.height = "auto";
+  elements.input.style.height =
+    Math.min(elements.input.scrollHeight, 180) + "px";
 }
+
+elements.input.addEventListener("input", autoResizeInput);
+
+elements.input.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.shiftKey) return;
+
+  if (preferences.enterMode === "newline") return;
+
+  event.preventDefault();
+  sendMessage();
+});
+
+elements.form.addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage();
+});
+
+elements.stop.addEventListener("click", stopGeneration);
 
 /* =========================================
    SETTINGS
 ========================================= */
 
 function openSettings() {
-    let dialog = document.querySelector(".settings-dialog");
+  $("username-setting").value = preferences.username;
+  $("font-size-setting").value = preferences.fontSize;
+  $("enter-setting").value = preferences.enterMode;
+  $("research-setting").checked = preferences.research;
+  $("save-chats-setting").checked = preferences.saveChats;
+  $("instructions-setting").value = preferences.instructions;
 
-    if (!dialog) {
-        dialog = document.createElement("dialog");
-        dialog.className = "settings-dialog";
-        document.body.appendChild(dialog);
-    }
+  elements.settingsDialog.showModal();
+}
 
-    let activeTab = "Allgemein";
-    let searchQuery = "";
-    const draft = { ...preferences };
+function saveSettings() {
+  const wasSaving = preferences.saveChats;
 
-    const categories = [
-        { name: "Allgemein", icon: "⚙", description: "Oberfläche und Verhalten" },
-        { name: "Personalisierung", icon: "◉", description: "Passe FoxAI an dich an" },
-        { name: "KI-Modell", icon: "✧
+  preferences = {
+    username: $("username-setting").value.trim() || "Benutzer",
+    fontSize: $("font-size-setting").value,
+    enterMode: $("enter-setting").value,
+    research: $("research-setting").checked,
+    saveChats: $("save-chats-setting").checked,
+    instructions: $("instructions-setting").value.trim()
+  };
+
+  savePreferences();
+
+  if (wasSaving && !preferences.saveChats) {
+    localStorage.removeItem(STORAGE_KEY);
+    showToast("Lokales Speichern wurde deaktiviert.");
+  } else {
+    saveChats();
+    showToast("Einstellungen gespeichert.");
+  }
+
+  applyPreferences();
+  elements.settingsDialog.close();
+}
+
+function applyPreferences() {
+  $("account-name").textContent = preferences.username;
+  $("account-avatar").textContent =
+    preferences.username.charAt(0).toUpperCase();
+
+  document.documentElement.dataset.fontSize = preferences.fontSize;
+
+  $("research-toggle").classList.toggle(
+    "active",
+    preferences.research
+  );
+}
+
+/* =========================================
+   SIDEBAR
+========================================= */
+
+function openSidebar() {
+  elements.sidebar.classList.add("open");
+  elements.backdrop.classList.add("show");
+}
+
+function closeSidebar() {
+  elements.sidebar.classList.remove("open");
+  elements.backdrop.classList.remove("show");
+}
+
+$("open-sidebar").addEventListener("click", openSidebar);
+$("sidebar-toggle").addEventListener("click", closeSidebar);
+elements.backdrop.addEventListener("click", closeSidebar);
+
+$("new-chat").addEventListener("click", createChat);
+
+$("brand-home").addEventListener?.("click", () => {
+  if (!isLoading) createChat();
+});
+
+elements.search.addEventListener("input", renderHistory);
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+$("settings").addEventListener("click", openSettings);
+$("top-settings").addEventListener("click", openSettings);
+
+$("close-settings").addEventListener("click", () => {
+  elements.settingsDialog.close();
+});
+
+$("save-settings").addEventListener("click", saveSettings);
+$("clear-chats").addEventListener("click", deleteAllChats);
+
+$("research-toggle").addEventListener("click", () => {
+  $("research-toggle").classList.toggle("active");
+
+  const enabled = $("research-toggle").classList.contains("active");
+  showToast(enabled ? "Recherche für diese Anfrage aktiviert." :
+    "Recherche für diese Anfrage deaktiviert.");
+});
+
+/* =========================================
+   TOAST
+========================================= */
+
+function showToast(message) {
+  elements.toast.textContent = message;
+  elements.toast.classList.add("show");
+
+  clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    elements.toast.classList.remove("show");
+  }, 2800);
+}
+
+/* =========================================
+   EXPORT
+========================================= */
+
+function exportChat() {
+  const chat = getCurrentChat();
+
+  if (!chat) {
+    showToast("Kein Chat zum Exportieren vorhanden.");
+    return;
+  }
+
+  const content = chat.messages.map(message => {
+    const name = message.role === "user" ? "Du" : "FoxAI";
+    return `${name}:\n${message.content}`;
+  }).join("\n\n--------------------\n\n");
+
+  const blob = new Blob([content], {
+    type: "text/plain;charset=utf-8"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${chat.title.replace(/[^\wäöüÄÖÜ-]/g, "_")}.txt`;
+
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/* =========================================
+   STARTUP
+========================================= */
+
+function initialize() {
+  chats = loadChats();
+
+  if (chats.length) {
+    currentChatId = chats[0].id;
+  }
+
+  applyPreferences();
+  renderHistory();
+  renderMessages();
+
+  $("research-toggle").classList.toggle(
+    "active",
+    preferences.research
+  );
+
+  console.log("FoxAI v0.7 gestartet.");
+}
+
+initialize();
