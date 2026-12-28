@@ -1,4 +1,239 @@
 
+/* =========================================
+   FOXAI 1.1 – MARKDOWN DESIGN
+========================================= */
+
+.message-content {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: var(--chat-font-size, 16px);
+  line-height: 1.8;
+  letter-spacing: .01em;
+  color: #e8e8e8;
+  overflow-wrap: anywhere;
+}
+
+.message.assistant .message-content {
+  max-width: 100%;
+}
+
+/* Absätze */
+
+.message-content p {
+  margin: 0 0 17px;
+}
+
+.message-content p:last-child {
+  margin-bottom: 0;
+}
+
+/* Überschriften */
+
+.message-content h1,
+.message-content h2,
+.message-content h3,
+.message-content h4,
+.message-content h5,
+.message-content h6 {
+  color: #fff;
+  line-height: 1.35;
+  font-weight: 750;
+  margin: 27px 0 13px;
+}
+
+.message-content h1 { font-size: 1.65em; }
+.message-content h2 { font-size: 1.4em; }
+.message-content h3 { font-size: 1.2em; }
+.message-content h4 { font-size: 1.08em; }
+.message-content h5 { font-size: 1em; }
+.message-content h6 { font-size: .95em; }
+
+/* Textformatierung */
+
+.message-content strong {
+  color: #fff;
+  font-weight: 750;
+}
+
+.message-content em {
+  color: #dedede;
+}
+
+.message-content del {
+  color: #999;
+}
+
+/* Listen */
+
+.message-content ul,
+.message-content ol {
+  padding-left: 26px;
+  margin: 12px 0 20px;
+}
+
+.message-content li {
+  padding-left: 5px;
+  margin: 8px 0;
+}
+
+.message-content li::marker {
+  color: var(--red, #e53935);
+}
+
+/* Links */
+
+.message-content a {
+  color: #ff7772;
+  text-decoration: none;
+  border-bottom: 1px solid #e5393555;
+  transition: color .2s;
+}
+
+.message-content a:hover {
+  color: #ffaaa6;
+}
+
+/* Zitate */
+
+.message-content blockquote {
+  margin: 18px 0;
+  padding: 12px 17px;
+  border-left: 3px solid var(--red, #e53935);
+  background: #202020;
+  border-radius: 0 9px 9px 0;
+  color: #c9c9c9;
+}
+
+.message-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Inline-Code */
+
+.message-content code {
+  background: #252525;
+  color: #ff9994;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: .9em;
+}
+
+/* Codeblöcke */
+
+.message-content pre {
+  background: #191919;
+  border: 1px solid #353535;
+  border-radius: 10px;
+  padding: 16px;
+  overflow-x: auto;
+  margin: 17px 0;
+  line-height: 1.65;
+}
+
+.message-content pre code {
+  display: block;
+  background: transparent;
+  padding: 0;
+  color: #eee;
+  white-space: pre;
+  font-size: .88em;
+}
+
+/* Tabellen */
+
+.markdown-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 18px 0;
+  border-radius: 9px;
+}
+
+.message-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .92em;
+}
+
+.message-content th,
+.message-content td {
+  border: 1px solid #383838;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.message-content th {
+  background: #252525;
+  color: white;
+  font-weight: 700;
+}
+
+.message-content tr:nth-child(even) {
+  background: #1b1b1b;
+}
+
+/* Trennlinien */
+
+.message-content hr {
+  border: 0;
+  border-top: 1px solid #353535;
+  margin: 24px 0;
+}
+
+/* Quellen */
+
+.message-sources {
+  margin: 0 0 25px 45px;
+  padding-top: 12px;
+  border-top: 1px solid #303030;
+}
+
+.message-sources strong {
+  display: block;
+  color: #aaa;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 8px;
+}
+
+.message-sources a {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 5px 0;
+  padding: 7px 10px;
+  background: #202020;
+  border-radius: 6px;
+  color: #ff7772;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: background .2s;
+}
+
+.message-sources a:hover {
+  background: #303030;
+}
+
+/* Mobile */
+
+@media (max-width: 760px) {
+  .message-content {
+    line-height: 1.75;
+  }
+
+  .message-content pre {
+    padding: 12px;
+  }
+
+  .message-content table {
+    min-width: 450px;
+  }
+
+  .message-sources {
+    margin-left: 41px;
+  }
+}
+
 :root {
   color-scheme: dark;
   --bg: #101010;
