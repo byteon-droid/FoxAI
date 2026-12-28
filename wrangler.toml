@@ -1,0 +1,6 @@
+
+name = "foxai-backend"
+main = "work.js"
+compatibility_date = "2026-12-28"
+
+workers_dev = true
