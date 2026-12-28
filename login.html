@@ -1,1 +1,150 @@
 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FoxAI – Anmelden</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="auth-container">
+    <h1>FoxAI</h1>
+    <h2 id="form-title">Anmelden</h2>
+
+    <form id="auth-form">
+      <div id="username-field" hidden>
+        <label for="username">Benutzername</label>
+        <input id="username" type="text" autocomplete="username">
+      </div>
+
+      <label for="email">E-Mail-Adresse</label>
+      <input id="email" type="email" autocomplete="email" required>
+
+      <label for="password">Passwort</label>
+      <input id="password" type="password"
+        autocomplete="current-password" minlength="8" required>
+
+      <button type="submit" id="submit-button">Anmelden</button>
+    </form>
+
+    <button type="button" id="github-button">
+      Mit GitHub anmelden
+    </button>
+
+    <button type="button" id="toggle-button">
+      Noch kein Konto? Registrieren
+    </button>
+
+    <button type="button" id="reset-button">
+      Passwort vergessen?
+    </button>
+
+    <p id="status-message" role="status"></p>
+
+    <a href="./index.html">Zurück zu FoxAI</a>
+  </main>
+
+  <script type="module">
+    import {
+      register,
+      login,
+      loginWithGitHub,
+      resetPassword
+    } from "./auth.js";
+
+    const form = document.getElementById("auth-form");
+    const title = document.getElementById("form-title");
+    const usernameField = document.getElementById("username-field");
+    const username = document.getElementById("username");
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const submitButton = document.getElementById("submit-button");
+    const toggleButton = document.getElementById("toggle-button");
+    const githubButton = document.getElementById("github-button");
+    const resetButton = document.getElementById("reset-button");
+    const status = document.getElementById("status-message");
+
+    let registering = false;
+
+    function showMessage(message) {
+      status.textContent = message;
+    }
+
+    toggleButton.addEventListener("click", () => {
+      registering = !registering;
+      usernameField.hidden = !registering;
+      username.required = registering;
+      password.autocomplete = registering
+        ? "new-password"
+        : "current-password";
+
+      title.textContent = registering ? "Registrieren" : "Anmelden";
+      submitButton.textContent = title.textContent;
+
+      toggleButton.textContent = registering
+        ? "Bereits ein Konto? Anmelden"
+        : "Noch kein Konto? Registrieren";
+
+      resetButton.hidden = registering;
+      showMessage("");
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      submitButton.disabled = true;
+      showMessage("Bitte warten ...");
+
+      try {
+        if (registering) {
+          await register(
+            email.value.trim(),
+            password.value,
+            username.value.trim()
+          );
+
+          showMessage(
+            "Registrierung erfolgreich. Bitte prüfe deine E-Mails und bestätige dein Konto."
+          );
+        } else {
+          await login(email.value.trim(), password.value);
+          window.location.href = "./index.html";
+        }
+      } catch (error) {
+        showMessage("Fehler: " + error.message);
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    githubButton.addEventListener("click", async () => {
+      githubButton.disabled = true;
+      showMessage("GitHub-Anmeldung wird geöffnet ...");
+
+      try {
+        await loginWithGitHub();
+      } catch (error) {
+        showMessage("GitHub-Fehler: " + error.message);
+        githubButton.disabled = false;
+      }
+    });
+
+    resetButton.addEventListener("click", async () => {
+      const address = email.value.trim();
+
+      if (!address) {
+        showMessage("Bitte zuerst deine E-Mail-Adresse eingeben.");
+        email.focus();
+        return;
+      }
+
+      try {
+        await resetPassword(address);
+        showMessage("Wenn ein Konto existiert, erhältst du eine E-Mail zum Zurücksetzen des Passworts.");
+      } catch (error) {
+        showMessage("Fehler: " + error.message);
+      }
+    });
+  </script>
+</body>
+</html>
