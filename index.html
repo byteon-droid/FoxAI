@@ -3,348 +3,173 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090909">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="FoxAI – Dein KI-Assistent">
   <title>FoxAI</title>
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
   <div class="app">
-    <aside id="sidebar" class="sidebar">
-      <div class="brand">FOX<span>AI</span></div>
-      <button id="new-chat">＋ Neuer Chat</button>
-      <input id="chat-search" placeholder="Chats suchen...">
-      <div id="history"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">F</div>
+        <div>
+          <strong>FoxAI</strong>
+          <small>by Byteon</small>
+        </div>
+        <button class="icon-button mobile-only" id="close-sidebar" aria-label="Menü schließen">×</button>
+      </div>
+
+      <button class="primary-button new-chat" id="new-chat">
+        <span>＋</span> Neuer Chat
+      </button>
+
+      <div class="search-box">
+        <span>⌕</span>
+        <input id="chat-search" type="search" placeholder="Chats suchen">
+      </div>
+
+      <div class="history-heading">Deine Chats</div>
+      <div class="history" id="history"></div>
+
       <div class="sidebar-bottom">
-        <button id="open-settings-side">Einstellungen</button>
-        <button id="clear-chats">Chats löschen</button>
+        <button class="side-button" id="open-settings-side">
+          <span>⚙</span> Einstellungen
+        </button>
+        <div class="profile">
+          <div class="avatar">F</div>
+          <div class="profile-info">
+            <strong id="profile-name">FoxAI Nutzer</strong>
+            <small>Free</small>
+          </div>
+        </div>
       </div>
     </aside>
 
-    <div id="backdrop" class="backdrop"></div>
+    <div class="backdrop" id="backdrop"></div>
 
     <main class="main">
       <header class="topbar">
-        <button id="open-sidebar">☰</button>
-        <div class="brand">FOX<span>AI</span></div>
-        <div class="top-actions">
-          <span id="mode-indicator">Normal</span>
-          <button id="open-settings">⚙</button>
+        <button class="icon-button mobile-only" id="open-sidebar" aria-label="Menü öffnen">☰</button>
+        <div class="topbar-title">FoxAI <span class="online-dot"></span></div>
+        <div class="topbar-actions">
+          <span class="model-label">Qwen</span>
+          <button class="icon-button" id="open-settings-top" aria-label="Einstellungen">⚙</button>
         </div>
       </header>
 
-      <section id="messages" class="messages"></section>
-
-      <footer class="composer-area">
-        <div class="composer">
-          <textarea id="message" rows="2"
-            placeholder="Nachricht an FoxAI..."></textarea>
-          <div class="composer-actions">
-            <label>
-              <input id="research-toggle" type="checkbox">
-              Web-Recherche
-            </label>
-            <div>
-              <button id="stop" hidden>Stop</button>
-              <button id="send" class="send-button">Senden</button>
-            </div>
+      <section class="chat-area">
+        <div class="messages" id="messages">
+          <div class="welcome-screen">
+            <div class="welcome-logo">F</div>
+            <h1>Was kann ich für dich tun?</h1>
+            <p>Frag FoxAI alles, was dich interessiert.</p>
           </div>
         </div>
+      </section>
+
+      <footer class="composer-area">
+        <form class="composer" id="chat-form">
+          <textarea id="message" rows="1" maxlength="12000"
+            placeholder="Nachricht an FoxAI …"></textarea>
+          <div class="composer-bottom">
+            <div class="composer-tools">
+              <label class="search-toggle">
+                <input type="checkbox" id="research-toggle">
+                <span>⌕ Websuche</span>
+              </label>
+              <span class="mode-indicator" id="mode-indicator">Standard</span>
+            </div>
+            <div class="send-actions">
+              <button type="button" class="stop-button" id="stop" hidden>Stopp</button>
+              <button type="submit" class="send-button" id="send" disabled aria-label="Senden">↑</button>
+            </div>
+          </div>
+        </form>
         <p class="disclaimer">FoxAI kann Fehler machen. Prüfe wichtige Informationen.</p>
       </footer>
     </main>
   </div>
 
-  <section id="settings" class="settings-panel">
-    <div class="settings-content">
+  <section class="settings-overlay" id="settings" aria-hidden="true">
+    <div class="settings-panel">
       <header class="settings-header">
         <div>
+          <span class="eyebrow">FOXAI</span>
           <h2>Einstellungen</h2>
-          <p>FoxAI personalisieren</p>
         </div>
-        <button id="close-settings">×</button>
+        <button class="icon-button" id="close-settings" aria-label="Schließen">×</button>
       </header>
 
-      <section class="settings-section">
-        <h3>Profil</h3>
-        <label for="pref-name">Name</label>
-        <input id="pref-name" placeholder="Dein Name">
-        <div id="profile-name" hidden></div>
-        <div id="profile-avatar" hidden></div>
-      </section>
+      <div class="settings-content">
+        <section class="settings-section">
+          <h3>Allgemein</h3>
 
-      <section class="settings-section">
-        <h3>Darstellung</h3>
-        <label for="pref-font">Schriftgröße</label>
-        <select id="pref-font">
-          <option value="small">Klein</option>
-          <option value="normal">Normal</option>
-          <option value="large">Groß</option>
-        </select>
-      </section>
+          <label class="field-label" for="pref-name">Anzeigename</label>
+          <input class="text-field" id="pref-name" maxlength="40" placeholder="Dein Name">
 
-      <section class="settings-section">
-        <h3>Verhalten</h3>
-        <label><input id="pref-enter" type="checkbox"> Enter sendet</label>
-        <label><input id="pref-research" type="checkbox"> Recherche standardmäßig aktiv</label>
-      </section>
+          <label class="field-label" for="pref-font">Schriftgröße</label>
+          <select class="text-field" id="pref-font">
+            <option value="14">Klein</option>
+            <option value="16" selected>Normal</option>
+            <option value="18">Groß</option>
+            <option value="20">Sehr groß</option>
+          </select>
 
-      <section class="settings-section">
-        <h3>Eigene Anweisungen</h3>
-        <textarea id="pref-instructions" rows="4"
-          placeholder="Wie soll FoxAI antworten?"></textarea>
-      </section>
+          <label class="check-row">
+            <input type="checkbox" id="pref-enter" checked>
+            <span>Enter zum Senden verwenden</span>
+          </label>
 
-      <section class="settings-section">
-        <h3>18+ Zugang</h3>
-        <p>Nur für volljährige Nutzer. Bitte bestätige dein Alter.</p>
-        <div id="adult-status">Kein Zugang aktiv</div>
-        <label for="adult-dob">Geburtsdatum</label>
-        <input id="adult-dob" type="date">
-        <button id="adult-enable">Altersbestätigung senden</button>
-        <button id="adult-disable">Zugang deaktivieren</button>
+          <label class="check-row">
+            <input type="checkbox" id="pref-research">
+            <span>Websuche standardmäßig aktivieren</span>
+          </label>
+        </section>
 
-        <div class="developer-access">
-          <h3>Entwicklerzugang</h3>
-          <label for="adult-dev-code">Entwickler-Code</label>
-          <input id="adult-dev-code" type="password"
-            placeholder="Entwickler-Code" autocomplete="off">
-          <button id="adult-dev-unlock">Code prüfen</button>
-        </div>
-      </section>
+        <section class="settings-section">
+          <h3>Personalisierung</h3>
+          <label class="field-label" for="pref-instructions">Eigene Anweisungen</label>
+          <textarea class="text-field instructions-field" id="pref-instructions"
+            maxlength="3000" placeholder="Wie soll FoxAI antworten?"></textarea>
+        </section>
 
-      <button id="save-settings" class="save-button">
-        Einstellungen speichern
-      </button>
+        <section class="settings-section">
+          <h3>Entwickler</h3>
+          <p class="muted">Schalte den Entwicklerbereich mit deinem persönlichen Code frei.</p>
+          <label class="field-label" for="dev-code">Entwickler-Code</label>
+          <input class="text-field" id="dev-code" type="password"
+            autocomplete="off" placeholder="Entwickler-Code eingeben">
+          <div class="button-row">
+            <button class="secondary-button" id="dev-unlock">Freischalten</button>
+            <button class="secondary-button" id="dev-lock">Sperren</button>
+          </div>
+          <p class="status-text" id="dev-status">Entwicklerbereich gesperrt.</p>
+          <div class="dev-panel" id="dev-panel" hidden>
+            <h4>Entwicklerbereich aktiv</h4>
+            <p>Die Entwicklerfreischaltung ist für diese Sitzung aktiv.</p>
+            <button class="secondary-button" id="dev-copy-status">Status anzeigen</button>
+            <p id="dev-details" class="muted"></p>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3>Über FoxAI</h3>
+          <div class="about-row"><span>Version</span><strong>1.0.0</strong></div>
+          <div class="about-row"><span>Modell</span><strong>Qwen</strong></div>
+          <div class="about-row"><span>Entwickler</span><strong>Byteon</strong></div>
+        </section>
+      </div>
+
+      <footer class="settings-footer">
+        <button class="primary-button" id="save-settings">Änderungen speichern</button>
+      </footer>
     </div>
   </section>
 
-  <div id="toast" class="toast"></div>
-  <script src="script.js"></script>
+  <div class="toast" id="toast" role="status"></div>
 </body>
 </html>
-```html
-<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0b0809">
-  <meta name="description" content="FoxAI – Dein KI-Assistent">
-  <title>FoxAI</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-
-<body>
-
-<div class="app">
-
-  <!-- SIDEBAR -->
-  <aside id="sidebar" class="sidebar">
-    <div class="sidebar-header">
-      <div class="logo">FOX<span>AI</span></div>
-      <button id="close-sidebar" class="icon-button">×</button>
-    </div>
-
-    <button id="new-chat" class="new-chat">
-      <span>＋</span> Neuer Chat
-    </button>
-
-    <input
-      id="chat-search"
-      class="search-input"
-      type="search"
-      placeholder="Chats durchsuchen..."
-    >
-
-    <div class="history-heading">VERLAUF</div>
-    <div id="history" class="history"></div>
-
-    <div class="sidebar-footer">
-      <button id="open-settings-side" class="sidebar-button">
-        Einstellungen
-      </button>
-      <button id="clear-chats" class="sidebar-button">
-        Alle Chats löschen
-      </button>
-    </div>
-  </aside>
-
-  <div id="backdrop" class="backdrop"></div>
-
-  <!-- MAIN -->
-  <main class="main">
-
-    <header class="topbar">
-      <div class="topbar-left">
-        <button id="open-sidebar" class="icon-button">☰</button>
-        <div class="logo small">FOX<span>AI</span></div>
-      </div>
-
-      <div class="topbar-right">
-        <span id="mode-indicator" class="mode-indicator">
-          Normaler Modus
-        </span>
-        <button id="open-settings" class="icon-button" title="Einstellungen">
-          ⚙
-        </button>
-      </div>
-    </header>
-
-    <!-- CHAT -->
-    <section id="messages" class="messages"></section>
-
-    <!-- INPUT -->
-    <footer class="composer-area">
-      <form id="chat-form" class="composer"
-        onsubmit="return false;">
-
-        <textarea
-          id="message"
-          placeholder="Schreibe eine Nachricht an FoxAI..."
-          rows="1"
-        ></textarea>
-
-        <div class="composer-actions">
-          <label class="research-control">
-            <input id="research-toggle" type="checkbox">
-            <span>Web-Recherche</span>
-          </label>
-
-          <div class="send-controls">
-            <button id="stop" type="button" hidden>
-              Stop
-            </button>
-            <button id="send" type="button" class="send-button">
-              Senden
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <p class="disclaimer">
-        FoxAI kann Fehler machen. Überprüfe wichtige Informationen.
-      </p>
-    </footer>
-
-  </main>
-</div>
-
-<!-- SETTINGS -->
-<section id="settings" class="settings-panel">
-  <div class="settings-content">
-
-    <div class="settings-header">
-      <div>
-        <h2>Einstellungen</h2>
-        <p>FoxAI personalisieren</p>
-      </div>
-      <button id="close-settings" class="icon-button">×</button>
-    </div>
-
-    <div class="settings-section">
-      <h3>Profil</h3>
-
-      <label for="pref-name">Anzeigename</label>
-      <input id="pref-name" type="text" placeholder="Dein Name">
-
-      <div id="profile-name" hidden></div>
-      <div id="profile-avatar" hidden></div>
-    </div>
-
-    <div class="settings-section">
-      <h3>Darstellung</h3>
-
-      <label for="pref-font">Schriftgröße</label>
-      <select id="pref-font">
-        <option value="small">Klein</option>
-        <option value="normal">Normal</option>
-        <option value="large">Groß</option>
-      </select>
-    </div>
-
-    <div class="settings-section">
-      <h3>Verhalten</h3>
-
-      <label class="setting-toggle">
-        <input id="pref-enter" type="checkbox">
-        <span>Enter sendet Nachrichten</span>
-      </label>
-
-      <label class="setting-toggle">
-        <input id="pref-research" type="checkbox">
-        <span>Web-Recherche standardmäßig aktivieren</span>
-      </label>
-    </div>
-
-    <div class="settings-section">
-      <h3>Eigene Anweisungen</h3>
-      <textarea
-        id="pref-instructions"
-        rows="5"
-        placeholder="Wie soll FoxAI antworten?"
-      ></textarea>
-    </div>
-
-    <!-- ADULT ACCESS -->
-    <div class="settings-section adult-section">
-      <h3>18+ Zugang</h3>
-
-      <p class="settings-description">
-        Der Zugang ist ausschließlich für Erwachsene bestimmt.
-        Eine Altersbestätigung ist erforderlich.
-      </p>
-
-      <div id="adult-status" class="adult-status">
-        Kein Zugang aktiv
-      </div>
-
-      <label for="adult-dob">Geburtsdatum</label>
-      <input id="adult-dob" type="date">
-
-      <button id="adult-enable" class="settings-button">
-        Altersbestätigung senden
-      </button>
-
-      <button id="adult-disable" class="settings-button secondary">
-        Zugang deaktivieren
-      </button>
-
-      <div class="developer-access">
-        <h4>Entwicklerzugang</h4>
-
-        <label for="adult-dev-code">Entwickler-Code</label>
-        <input
-          id="adult-dev-code"
-          type="password"
-          placeholder="Entwickler-Code eingeben"
-          autocomplete="off"
-        >
-
-        <button id="adult-dev-unlock" class="settings-button">
-          Entwicklerzugang aktivieren
-        </button>
-
-        <p class="settings-description">
-          Der Code wird serverseitig geprüft und nicht dauerhaft
-          im Browser gespeichert.
-        </p>
-      </div>
-    </div>
-
-    <div class="settings-footer">
-      <button id="save-settings" class="save-button">
-        Einstellungen speichern
-      </button>
-    </div>
-
-  </div>
-</section>
-
-<div id="toast" class="toast"></div>
-
-<script src="script.js"></script>
-
-</body>
-</html>
-```
