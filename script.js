@@ -2,39 +2,37 @@
 "use strict";
 
 /* =========================================
-   FOXAI – FRONTEND
-   Byteon
+   FOXAI FRONTEND 1.0
+   BYTEON
 ========================================= */
 
 const WORKER_URL =
   "https://foxai-backend.byteon-office.workers.dev";
 
-const STORAGE_KEY = "foxai_chats_v1";
-const PREFS_KEY = "foxai_preferences_v1";
-const ADULT_TOKEN_KEY = "foxai_adult_token";
-const ADULT_EXPIRES_KEY = "foxai_adult_expires";
+const KEYS = {
+  chats: "foxai_chats_v1",
+  preferences: "foxai_preferences_v1",
+  devToken: "foxai_dev_token",
+  devExpiry: "foxai_dev_expiry"
+};
 
 const $ = id => document.getElementById(id);
 
 const state = {
   chats: [],
-  activeChat: null,
+  activeChatId: null,
   controller: null,
+  devToken: null,
   preferences: {
     name: "",
     font: 16,
     enter: true,
     research: false,
     instructions: ""
-  },
-  adultToken: null
+  }
 };
 
-/* =========================================
-   STORAGE
-========================================= */
-
-function loadJSON(key, fallback) {
+function readStorage(key, fallback) {
   try {
     const value = localStorage.getItem(key);
     return value ? JSON.parse(value) : fallback;
@@ -43,64 +41,15 @@ function loadJSON(key, fallback) {
   }
 }
 
-function saveJSON(key, value) {
+function saveStorage(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-function loadData() {
-  state.chats = loadJSON(STORAGE_KEY, []);
-  state.preferences = {
-    ...state.preferences,
-    ...loadJSON(PREFS_KEY, {})
-  };
-
-  if (!Array.isArray(state.chats)) state.chats = [];
+function makeId() {
+  return crypto.randomUUID
+    ? crypto.randomUUID()
+    : Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
-
-function saveChats() {
-  saveJSON(STORAGE_KEY, state.chats);
-}
-
-function savePreferences() {
-  saveJSON(PREFS_KEY, state.preferences);
-}
-
-function getAdultToken() {
-  const token = localStorage.getItem(ADULT_TOKEN_KEY);
-  const expires = Number(localStorage.getItem(ADULT_EXPIRES_KEY));
-
-  if (!token || !expires || expires <= Date.now()) {
-    localStorage.removeItem(ADULT_TOKEN_KEY);
-    localStorage.removeItem(ADULT_EXPIRES_KEY);
-    state.adultToken = null;
-    return null;
-  }
-
-  state.adultToken = token;
-  return token;
-}
-
-function storeAdultToken(token, expiresIn) {
-  const expires = Date.now() + (expiresIn * 1000);
-
-  localStorage.setItem(ADULT_TOKEN_KEY, token);
-  localStorage.setItem(ADULT_EXPIRES_KEY, String(expires));
-
-  state.adultToken = token;
-  updateAdultStatus();
-}
-
-function disableAdultMode() {
-  localStorage.removeItem(ADULT_TOKEN_KEY);
-  localStorage.removeItem(ADULT_EXPIRES_KEY);
-
-  state.adultToken = null;
-  updateAdultStatus();
-}
-
-/* =========================================
-   UTILITIES
-========================================= */
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -112,221 +61,190 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function showToast(message) {
-  const toast = $("toast");
-  if (!toast) return;
+function toast(message) {
+  const element = $("toast");
+  if (!element) return;
 
-  toast.textContent = message;
-  toast.classList.add("show");
+  element.textContent = message;
+  element.classList.add("show");
 
-  clearTimeout(showToast.timeout);
-
-  showToast.timeout = setTimeout(() => {
-    toast.classList.remove("show");
-  }, 3500);
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => element.classList.remove("show"), 3200);
 }
 
-async function requestAPI(path, data) {
+async function api(path, data, signal) {
   const response = await fetch(WORKER_URL + path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(data)
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal
   });
 
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      result.error || `Serverfehler (${response.status})`
-    );
+    throw new Error(result.error || `Serverfehler ${response.status}`);
   }
 
   return result;
 }
 
-function makeId() {
-  return Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 9);
-}
-
-function formatTime(timestamp) {
-  return new Date(timestamp).toLocaleTimeString("de-AT", {
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-}
-
 /* =========================================
-   CHAT MANAGEMENT
+   CHATS
 ========================================= */
 
-function createChat() {
+function activeChat() {
+  return state.chats.find(chat => chat.id === state.activeChatId) || null;
+}
+
+function persistChats() {
+  saveStorage(KEYS.chats, state.chats);
+}
+
+function newChat() {
   const chat = {
     id: makeId(),
     title: "Neuer Chat",
     messages: [],
-    created: Date.now(),
-    updated: Date.now()
+    createdAt: Date.now(),
+    updatedAt: Date.now()
   };
 
   state.chats.unshift(chat);
-  state.activeChat = chat.id;
+  state.activeChatId = chat.id;
 
-  saveChats();
+  persistChats();
   renderHistory();
   renderMessages();
-
   closeSidebar();
   $("message")?.focus();
 }
 
-function getActiveChat() {
-  return state.chats.find(chat => chat.id === state.activeChat);
-}
-
 function selectChat(id) {
-  state.activeChat = id;
-
+  state.activeChatId = id;
   renderHistory();
   renderMessages();
   closeSidebar();
 }
 
-function deleteChat(id) {
+function removeChat(id) {
   state.chats = state.chats.filter(chat => chat.id !== id);
 
-  if (state.activeChat === id) {
-    state.activeChat = state.chats[0]?.id || null;
+  if (state.activeChatId === id) {
+    state.activeChatId = state.chats[0]?.id || null;
   }
 
-  saveChats();
-
-  if (!state.activeChat) {
-    renderMessages();
-  } else {
-    renderMessages();
-  }
-
+  persistChats();
   renderHistory();
+  renderMessages();
 }
 
 function clearChats() {
   if (!confirm("Möchtest du wirklich alle Chats löschen?")) return;
 
   state.chats = [];
-  state.activeChat = null;
+  state.activeChatId = null;
 
-  saveChats();
+  persistChats();
   renderHistory();
   renderMessages();
-
-  showToast("Alle Chats gelöscht.");
+  toast("Chatverlauf gelöscht.");
 }
-
-/* =========================================
-   HISTORY
-========================================= */
 
 function renderHistory(filter = "") {
   const container = $("history");
   if (!container) return;
 
+  container.replaceChildren();
+
   const query = filter.toLowerCase();
 
-  const chats = state.chats.filter(chat =>
-    chat.title.toLowerCase().includes(query)
-  );
+  state.chats
+    .filter(chat => chat.title.toLowerCase().includes(query))
+    .forEach(chat => {
+      const item = document.createElement("div");
+      item.className = "history-item" +
+        (chat.id === state.activeChatId ? " active" : "");
 
-  container.innerHTML = "";
+      const select = document.createElement("button");
+      select.className = "history-select";
+      select.textContent = chat.title;
+      select.type = "button";
+      select.addEventListener("click", () => selectChat(chat.id));
 
-  chats.forEach(chat => {
-    const item = document.createElement("div");
+      const remove = document.createElement("button");
+      remove.className = "history-delete";
+      remove.textContent = "×";
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Chat löschen");
+      remove.addEventListener("click", () => removeChat(chat.id));
 
-    item.className =
-      "history-item" +
-      (chat.id === state.activeChat ? " active" : "");
-
-    item.innerHTML = `
-      <button class="history-select" type="button">
-        <span>${escapeHTML(chat.title)}</span>
-      </button>
-      <button class="history-delete" type="button"
-        aria-label="Chat löschen">×</button>
-    `;
-
-    item.querySelector(".history-select").addEventListener(
-      "click",
-      () => selectChat(chat.id)
-    );
-
-    item.querySelector(".history-delete").addEventListener(
-      "click",
-      event => {
-        event.stopPropagation();
-        deleteChat(chat.id);
-      }
-    );
-
-    container.appendChild(item);
-  });
+      item.append(select, remove);
+      container.appendChild(item);
+    });
 }
 
 /* =========================================
-   MESSAGE RENDERING
+   MESSAGE DISPLAY
 ========================================= */
 
 function renderMessages() {
   const container = $("messages");
   if (!container) return;
 
-  const chat = getActiveChat();
+  container.replaceChildren();
 
-  container.innerHTML = "";
+  const chat = activeChat();
 
   if (!chat || !chat.messages.length) {
-    container.innerHTML = `
-      <div class="welcome-screen">
-        <h1>FoxAI</h1>
-        <p>Womit kann ich dir helfen?</p>
-      </div>
+    const welcome = document.createElement("div");
+    welcome.className = "welcome-screen";
+    welcome.innerHTML = `
+      <div class="welcome-logo">F</div>
+      <h1>Was kann ich für dich tun?</h1>
+      <p>Frag FoxAI alles, was dich interessiert.</p>
     `;
+    container.appendChild(welcome);
     return;
   }
 
   chat.messages.forEach(message => {
-    const element = document.createElement("div");
+    const row = document.createElement("div");
+    row.className = `message ${message.role}`;
 
-    element.className = `message ${message.role}`;
+    const avatar = document.createElement("div");
+    avatar.className = "message-avatar";
+    avatar.textContent = message.role === "user" ? "Du" : "Fox";
 
-    element.innerHTML = `
-      <div class="message-avatar">
-        ${message.role === "user" ? "Du" : "Fox"}
-      </div>
-      <div class="message-content">
-        ${escapeHTML(message.content).replace(/\n/g, "<br>")}
-      </div>
-    `;
+    const content = document.createElement("div");
+    content.className = "message-content";
+    content.textContent = message.content;
 
-    container.appendChild(element);
+    row.append(avatar, content);
+    container.appendChild(row);
 
     if (message.sources?.length) {
       const sources = document.createElement("div");
       sources.className = "message-sources";
 
-      sources.innerHTML = "<strong>Quellen</strong>";
+      const heading = document.createElement("strong");
+      heading.textContent = "Quellen";
+      sources.appendChild(heading);
 
       message.sources.forEach(source => {
-        if (!source.url) return;
+        try {
+          const url = new URL(source.url);
+          if (!["https:", "http:"].includes(url.protocol)) return;
 
-        const link = document.createElement("a");
-        link.href = source.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = source.title || source.url;
-
-        sources.appendChild(link);
+          const link = document.createElement("a");
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = source.title || url.hostname;
+          sources.appendChild(link);
+        } catch {
+          // Ungültige URL ignorieren.
+        }
       });
 
       container.appendChild(sources);
@@ -337,10 +255,10 @@ function renderMessages() {
 }
 
 /* =========================================
-   MESSAGE PREPARATION
+   REQUEST
 ========================================= */
 
-function buildMessages(chat) {
+function buildRequestMessages(chat) {
   const messages = chat.messages.map(message => ({
     role: message.role,
     content: message.content
@@ -352,7 +270,7 @@ function buildMessages(chat) {
     messages.unshift({
       role: "user",
       content:
-        "[Nutzerpräferenzen für diese Unterhaltung: " +
+        "[Persönliche Antwortpräferenzen: " +
         instructions.slice(0, 3000) +
         "]"
     });
@@ -361,28 +279,27 @@ function buildMessages(chat) {
   return messages;
 }
 
-/* =========================================
-   CHAT REQUEST
-========================================= */
+async function sendMessage(event) {
+  event?.preventDefault();
 
-async function sendMessage() {
+  if (state.controller) return;
+
   const input = $("message");
-  if (!input || state.controller) return;
-
-  const content = input.value.trim();
+  const content = input?.value.trim();
 
   if (!content) return;
 
-  let chat = getActiveChat();
+  let chat = activeChat();
 
   if (!chat) {
-    createChat();
-    chat = getActiveChat();
+    newChat();
+    chat = activeChat();
   }
 
   if (!chat) return;
 
   input.value = "";
+  updateSendButton();
 
   chat.messages.push({
     role: "user",
@@ -391,257 +308,245 @@ async function sendMessage() {
   });
 
   if (chat.messages.filter(m => m.role === "user").length === 1) {
-    chat.title = content.slice(0, 45);
+    chat.title = content.slice(0, 48);
   }
 
-  chat.updated = Date.now();
+  chat.updatedAt = Date.now();
 
-  saveChats();
+  persistChats();
   renderHistory();
   renderMessages();
 
-  await generateResponse(chat);
+  await generateAnswer(chat);
 }
 
-async function generateResponse(chat) {
-  const sendButton = $("send");
-  const stopButton = $("stop");
+async function generateAnswer(chat) {
+  const send = $("send");
+  const stop = $("stop");
 
   state.controller = new AbortController();
 
-  if (sendButton) sendButton.disabled = true;
-  if (stopButton) stopButton.hidden = false;
+  if (send) send.disabled = true;
+  if (stop) stop.hidden = false;
 
-  const temporary = {
+  const placeholder = {
     role: "assistant",
     content: "FoxAI denkt nach …",
     time: Date.now()
   };
 
-  chat.messages.push(temporary);
+  chat.messages.push(placeholder);
   renderMessages();
 
   try {
-    const response = await fetch(WORKER_URL + "/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      signal: state.controller.signal,
-      body: JSON.stringify({
-        messages: buildMessages(chat).slice(0, -1),
-        search: Boolean(
-          $("research-toggle")?.checked ||
-          state.preferences.research
-        ),
-        adultToken: getAdultToken()
-      })
-    });
+    const result = await api("/", {
+      messages: buildRequestMessages(chat).slice(0, -1),
+      search: Boolean(
+        $("research-toggle")?.checked ||
+        state.preferences.research
+      ),
+      devToken: getDevToken()
+    }, state.controller.signal);
 
-    const result = await response.json().catch(() => ({}));
+    placeholder.content = result.reply;
+    placeholder.sources = result.sources || [];
+    placeholder.time = Date.now();
 
-    if (!response.ok) {
-      throw new Error(
-        result.error || `Serverfehler (${response.status})`
-      );
-    }
+    chat.updatedAt = Date.now();
 
-    const reply = result.reply ||
-      result.response ||
-      result.answer ||
-      result.choices?.[0]?.message?.content;
-
-    if (!reply) {
-      throw new Error("FoxAI hat keine Antwort erhalten.");
-    }
-
-    temporary.content = reply;
-    temporary.sources = result.sources || [];
-    temporary.time = Date.now();
-
-    if (result.adultMode) {
-      updateAdultStatus();
-    }
-
-    chat.updated = Date.now();
-
-    saveChats();
+    persistChats();
     renderMessages();
     renderHistory();
 
   } catch (error) {
-    if (error.name === "AbortError") {
-      temporary.content = "Antwort wurde gestoppt.";
-    } else {
-      temporary.content = "Fehler: " + error.message;
-      showToast(error.message);
-    }
+    placeholder.content = error.name === "AbortError"
+      ? "Antwort wurde gestoppt."
+      : "Fehler: " + error.message;
 
-    saveChats();
+    persistChats();
     renderMessages();
+
+    if (error.name !== "AbortError") toast(error.message);
 
   } finally {
     state.controller = null;
-
-    if (sendButton) sendButton.disabled = false;
-    if (stopButton) stopButton.hidden = true;
+    if (send) send.disabled = !inputHasText();
+    if (stop) stop.hidden = true;
   }
+}
+
+function inputHasText() {
+  return Boolean($("message")?.value.trim());
+}
+
+function updateSendButton() {
+  const button = $("send");
+  if (button) button.disabled = !inputHasText() || Boolean(state.controller);
 }
 
 function stopGeneration() {
-  if (state.controller) {
-    state.controller.abort();
-    state.controller = null;
-  }
+  state.controller?.abort();
 }
 
 /* =========================================
-   ADULT MODE
+   DEVELOPER ACCESS
 ========================================= */
 
-function updateAdultStatus() {
-  const status = $("adult-status");
-  const enabled = Boolean(getAdultToken());
+function getDevToken() {
+  const token = sessionStorage.getItem(KEYS.devToken);
+  const expiry = Number(sessionStorage.getItem(KEYS.devExpiry));
+
+  if (!token || !expiry || expiry <= Date.now()) {
+    sessionStorage.removeItem(KEYS.devToken);
+    sessionStorage.removeItem(KEYS.devExpiry);
+    state.devToken = null;
+    updateDevStatus();
+    return null;
+  }
+
+  state.devToken = token;
+  return token;
+}
+
+function storeDevToken(token, expiresIn) {
+  const expiry = Date.now() + expiresIn * 1000;
+
+  sessionStorage.setItem(KEYS.devToken, token);
+  sessionStorage.setItem(KEYS.devExpiry, String(expiry));
+
+  state.devToken = token;
+  updateDevStatus();
+}
+
+function lockDeveloper() {
+  sessionStorage.removeItem(KEYS.devToken);
+  sessionStorage.removeItem(KEYS.devExpiry);
+
+  state.devToken = null;
+  updateDevStatus();
+  toast("Entwicklerbereich gesperrt.");
+}
+
+function updateDevStatus() {
+  const enabled = Boolean(state.devToken);
+  const status = $("dev-status");
+  const panel = $("dev-panel");
 
   if (status) {
     status.textContent = enabled
-      ? "Erwachsenenmodus ist aktiv."
-      : "Erwachsenenmodus ist deaktiviert.";
+      ? "Entwicklerbereich freigeschaltet."
+      : "Entwicklerbereich gesperrt.";
 
     status.classList.toggle("active", enabled);
   }
 
-  const disableButton = $("adult-disable");
-  const enableButton = $("adult-enable");
+  if (panel) panel.hidden = !enabled;
 
-  if (disableButton) disableButton.disabled = !enabled;
-  if (enableButton) enableButton.disabled = enabled;
-}
-
-function getDateOfBirth() {
-  return $("adult-dob")?.value || "";
-}
-
-async function unlockAdultMode() {
-  const dateOfBirth = getDateOfBirth();
-
-  if (!dateOfBirth) {
-    showToast("Bitte gib dein Geburtsdatum ein.");
-    return;
-  }
-
-  try {
-    const result = await requestAPI("/adult/unlock", {
-      dateOfBirth
-    });
-
-    storeAdultToken(result.token, result.expiresIn);
-    showToast("Erwachsenenmodus aktiviert.");
-
-  } catch (error) {
-    showToast(error.message);
+  const indicator = $("mode-indicator");
+  if (indicator) {
+    indicator.textContent = enabled ? "Developer" : "Standard";
   }
 }
 
-async function unlockDeveloperMode() {
-  const code = $("adult-dev-code")?.value.trim();
-  const dateOfBirth = getDateOfBirth();
+async function unlockDeveloper() {
+  const codeInput = $("dev-code");
+  const code = codeInput?.value.trim();
 
   if (!code) {
-    showToast("Bitte gib deinen Entwickler-Code ein.");
+    toast("Bitte Entwickler-Code eingeben.");
     return;
   }
 
-  if (!dateOfBirth) {
-    showToast("Bitte gib dein Geburtsdatum ein.");
-    return;
-  }
-
-  const button = $("adult-dev-unlock");
+  const button = $("dev-unlock");
   if (button) button.disabled = true;
 
   try {
-    const result = await requestAPI("/adult/dev-unlock", {
-      code,
-      dateOfBirth
-    });
+    const result = await api("/dev/unlock", { code });
 
-    storeAdultToken(result.token, result.expiresIn);
+    storeDevToken(result.token, result.expiresIn);
 
-    if ($("adult-dev-code")) {
-      $("adult-dev-code").value = "";
-    }
+    if (codeInput) codeInput.value = "";
 
-    showToast("Entwickler-Freischaltung erfolgreich.");
-
+    toast("Entwicklerbereich freigeschaltet.");
   } catch (error) {
-    showToast(error.message);
+    toast(error.message);
   } finally {
     if (button) button.disabled = false;
   }
+}
+
+function showDevDetails() {
+  const details = $("dev-details");
+  if (!details) return;
+
+  const token = getDevToken();
+
+  if (!token) {
+    details.textContent = "Keine aktive Freischaltung.";
+    return;
+  }
+
+  const expiry = Number(sessionStorage.getItem(KEYS.devExpiry));
+
+  details.textContent =
+    "Sitzung aktiv bis " +
+    new Date(expiry).toLocaleTimeString("de-AT");
 }
 
 /* =========================================
    SETTINGS
 ========================================= */
 
-function loadSettingsIntoUI() {
-  if ($("pref-name")) {
-    $("pref-name").value = state.preferences.name || "";
-  }
+function loadSettings() {
+  const saved = readStorage(KEYS.preferences, {});
+  state.preferences = { ...state.preferences, ...saved };
 
-  if ($("pref-font")) {
-    $("pref-font").value = state.preferences.font || 16;
-  }
-
-  if ($("pref-enter")) {
-    $("pref-enter").checked = state.preferences.enter !== false;
-  }
-
-  if ($("pref-research")) {
-    $("pref-research").checked =
-      Boolean(state.preferences.research);
-  }
-
+  if ($("pref-name")) $("pref-name").value = state.preferences.name;
+  if ($("pref-font")) $("pref-font").value = String(state.preferences.font);
+  if ($("pref-enter")) $("pref-enter").checked = state.preferences.enter;
+  if ($("pref-research")) $("pref-research").checked = state.preferences.research;
   if ($("pref-instructions")) {
-    $("pref-instructions").value =
-      state.preferences.instructions || "";
+    $("pref-instructions").value = state.preferences.instructions;
   }
 
+  applyPreferences();
+}
+
+function applyPreferences() {
   document.documentElement.style.setProperty(
     "--chat-font-size",
-    `${state.preferences.font || 16}px`
+    `${state.preferences.font}px`
   );
+
+  const name = state.preferences.name.trim();
+  if ($("profile-name")) {
+    $("profile-name").textContent = name || "FoxAI Nutzer";
+  }
 }
 
 function saveSettings() {
-  state.preferences.name = $("pref-name")?.value.trim() || "";
+  state.preferences = {
+    name: $("pref-name")?.value.trim() || "",
+    font: Number($("pref-font")?.value) || 16,
+    enter: $("pref-enter")?.checked !== false,
+    research: Boolean($("pref-research")?.checked),
+    instructions: $("pref-instructions")?.value.trim() || ""
+  };
 
-  state.preferences.font =
-    Math.min(24, Math.max(12, Number($("pref-font")?.value) || 16));
-
-  state.preferences.enter =
-    $("pref-enter")?.checked !== false;
-
-  state.preferences.research =
-    Boolean($("pref-research")?.checked);
-
-  state.preferences.instructions =
-    $("pref-instructions")?.value.trim() || "";
-
-  savePreferences();
-  loadSettingsIntoUI();
-
+  saveStorage(KEYS.preferences, state.preferences);
+  applyPreferences();
   closeSettings();
-  showToast("Einstellungen gespeichert.");
+  toast("Einstellungen gespeichert.");
 }
 
 function openSettings() {
   $("settings")?.classList.add("open");
+  $("settings")?.setAttribute("aria-hidden", "false");
 }
 
 function closeSettings() {
   $("settings")?.classList.remove("open");
+  $("settings")?.setAttribute("aria-hidden", "true");
 }
 
 /* =========================================
@@ -667,83 +572,67 @@ function bind(id, event, callback) {
 }
 
 function setupEvents() {
-  bind("new-chat", "click", createChat);
-
-  bind("send", "click", sendMessage);
-
-  bind("stop", "click", stopGeneration);
-
-  bind("chat-form", "submit", event => {
-    event.preventDefault();
-    sendMessage();
-  });
+  bind("chat-form", "submit", sendMessage);
+  bind("message", "input", updateSendButton);
 
   bind("message", "keydown", event => {
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
-      state.preferences.enter !== false
+      state.preferences.enter
     ) {
       event.preventDefault();
       sendMessage();
     }
   });
 
-  bind("chat-search", "input", event => {
-    renderHistory(event.target.value);
-  });
-
-  bind("clear-chats", "click", clearChats);
+  bind("new-chat", "click", newChat);
+  bind("stop", "click", stopGeneration);
+  bind("chat-search", "input", event => renderHistory(event.target.value));
 
   bind("open-sidebar", "click", openSidebar);
   bind("close-sidebar", "click", closeSidebar);
   bind("backdrop", "click", closeSidebar);
 
   bind("open-settings-side", "click", openSettings);
+  bind("open-settings-top", "click", openSettings);
   bind("close-settings", "click", closeSettings);
-
   bind("save-settings", "click", saveSettings);
 
-  bind("adult-enable", "click", unlockAdultMode);
-  bind("adult-disable", "click", () => {
-    disableAdultMode();
-    showToast("Erwachsenenmodus deaktiviert.");
-  });
+  bind("dev-unlock", "click", unlockDeveloper);
+  bind("dev-lock", "click", lockDeveloper);
+  bind("dev-copy-status", "click", showDevDetails);
 
-  bind("adult-dev-unlock", "click", unlockDeveloperMode);
-
-  bind("message", "input", () => {
-    const button = $("send");
-    if (button) {
-      button.disabled = !$("message").value.trim();
+  bind("research-toggle", "change", event => {
+    const indicator = $("mode-indicator");
+    if (indicator && !state.devToken) {
+      indicator.textContent = event.target.checked ? "Websuche" : "Standard";
     }
   });
 }
 
 /* =========================================
-   INITIALIZATION
+   START
 ========================================= */
 
-function initializeFoxAI() {
-  loadData();
-  getAdultToken();
+function initialize() {
+  state.chats = readStorage(KEYS.chats, []);
 
-  setupEvents();
-  loadSettingsIntoUI();
+  if (!Array.isArray(state.chats)) state.chats = [];
+
+  loadSettings();
 
   if (state.chats.length) {
-    state.activeChat = state.chats[0].id;
+    state.activeChatId = state.chats[0].id;
   }
 
+  setupEvents();
+  getDevToken();
   renderHistory();
   renderMessages();
-  updateAdultStatus();
+  updateSendButton();
 
-  if ($("send")) {
-    $("send").disabled = true;
-  }
-
-  console.log("FoxAI Frontend initialized.");
+  console.log("FoxAI 1.0 gestartet.");
 }
 
-document.addEventListener("DOMContentLoaded", initializeFoxAI);
+document.addEventListener("DOMContentLoaded", initialize);
