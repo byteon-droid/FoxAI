@@ -1,15 +1,16 @@
+```javascript
 "use strict";
 
 /* =========================================
-   FOXAI – MAIN SCRIPT v0.6
+   FOXAI – MAIN SCRIPT v0.7
    RED & BLACK DESIGN
    BY BYTEON
 ========================================= */
 
 const WORKER_URL = "https://foxai-backend.byteon-office.workers.dev";
+
 const STORAGE_KEY = "foxai_chats";
 const PREFS_KEY = "foxai_preferences";
-
 const ADULT_TOKEN_KEY = "foxai_adult_token";
 const ADULT_EXPIRY_KEY = "foxai_adult_expires";
 
@@ -45,7 +46,7 @@ try {
 }
 
 /* =========================================
-   ADULT MODE – TOKEN
+   ADULT MODE
 ========================================= */
 
 function getValidAdultToken() {
@@ -81,20 +82,17 @@ async function requestAdultUnlock(payload) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok || !data.success || !data.token) {
-        throw new Error(
-            data.error || "Die Freischaltung ist fehlgeschlagen."
-        );
+        throw new Error(data.error || "Freischaltung fehlgeschlagen.");
     }
 
     let expiry = Number(data.expiresAt || 0);
 
-    // Unix-Zeit in Sekunden in Millisekunden umwandeln.
     if (expiry > 0 && expiry < 1000000000000) {
         expiry *= 1000;
     }
 
-    if (!expiry) {
-        expiry = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    if (!expiry || expiry <= Date.now()) {
+        throw new Error("Der Server hat kein gültiges Ablaufdatum geliefert.");
     }
 
     adultToken = data.token;
@@ -169,7 +167,9 @@ function savePreferences() {
 
     const name = preferences.username || "Benutzer";
 
-    if ($("account-name")) $("account-name").textContent = name;
+    if ($("account-name")) {
+        $("account-name").textContent = name;
+    }
 
     if ($("account-avatar")) {
         $("account-avatar").textContent = name.charAt(0).toUpperCase();
@@ -424,9 +424,11 @@ function renderMarkdown(text) {
         html = escapeHTML(text).replace(/\n/g, "<br>");
     }
 
-    return window.DOMPurify
-        ? window.DOMPurify.sanitize(html)
-        : escapeHTML(text).replace(/\n/g, "<br>");
+    if (window.DOMPurify) {
+        return window.DOMPurify.sanitize(html);
+    }
+
+    return escapeHTML(text).replace(/\n/g, "<br>");
 }
 
 /* =========================================
@@ -726,11 +728,11 @@ async function sendMessage(text) {
         console.error("FoxAI Anfrage:", error);
 
         if (error.name === "AbortError") {
-            if (timedOut) {
-                showToast("Zeitüberschreitung: FoxAI hat zu lange gebraucht.");
-            } else {
-                showToast("Antwort wurde abgebrochen.");
-            }
+            showToast(
+                timedOut
+                    ? "Zeitüberschreitung: FoxAI hat zu lange gebraucht."
+                    : "Antwort wurde abgebrochen."
+            );
         } else {
             chat.messages.push({
                 role: "assistant",
@@ -803,632 +805,4 @@ function openSettings() {
     const categories = [
         { name: "Allgemein", icon: "⚙", description: "Oberfläche und Verhalten" },
         { name: "Personalisierung", icon: "◉", description: "Passe FoxAI an dich an" },
-        { name: "KI-Modell", icon: "✧", description: "Informationen zur KI" },
-        { name: "Recherche", icon: "⌕", description: "Internet und Quellen" },
-        { name: "18+-Modus", icon: "18+", description: "Optionale Altersfreigabe" },
-        { name: "Datenschutz", icon: "◇", description: "Speicherung und Privatsphäre" },
-        { name: "Chats", icon: "▤", description: "Chatverlauf verwalten" },
-        { name: "Konto", icon: "○", description: "Dein lokales Profil" },
-        { name: "Über FoxAI", icon: "ⓘ", description: "Informationen zur Anwendung" }
-    ];
-
-    function settingRow(title, description, control) {
-        return `
-            <div class="setting-row">
-                <div class="setting-info">
-                    <div class="setting-title">${title}</div>
-                    <div class="setting-description">${description}</div>
-                </div>
-                <div class="setting-control">${control}</div>
-            </div>
-        `;
-    }
-
-    function collectDraft() {
-        const fields = {
-            fontSize: "#pref-font",
-            enterMode: "#pref-enter",
-            username: "#pref-name",
-            instructions: "#pref-instructions"
-        };
-
-        Object.entries(fields).forEach(([key, selector]) => {
-            const element = dialog.querySelector(selector);
-            if (element) draft[key] = element.value;
-        });
-
-        const research = dialog.querySelector("#pref-research");
-        if (research) draft.research = research.checked;
-
-        const saving = dialog.querySelector("#pref-save-chats");
-        if (saving) draft.saveChats = saving.checked;
-    }
-
-    function renderContent() {
-        if (activeTab === "Allgemein") {
-            return `
-                <div class="settings-section-title">Darstellung</div>
-
-                ${settingRow("Schriftgröße", "Größe der Chatnachrichten.", `
-                    <select id="pref-font">
-                        <option value="13">Klein</option>
-                        <option value="14">Normal</option>
-                        <option value="16">Groß</option>
-                        <option value="18">Sehr groß</option>
-                    </select>
-                `)}
-
-                ${settingRow("Design", "Aktuelles Farbschema.", `
-                    <span class="settings-value">Dunkel · Rot</span>
-                `)}
-
-                <div class="settings-section-title">Verhalten</div>
-
-                ${settingRow("Enter-Taste", "Nachrichten senden.", `
-                    <select id="pref-enter">
-                        <option value="enter">Enter zum Senden</option>
-                        <option value="ctrl">Strg + Enter zum Senden</option>
-                    </select>
-                `)}
-
-                ${settingRow("Chatverlauf speichern", "Speicherung im Browser.", `
-                    <label class="settings-switch">
-                        <input type="checkbox" id="pref-save-chats">
-                        <span class="settings-slider"></span>
-                    </label>
-                `)}
-            `;
-        }
-
-        if (activeTab === "Personalisierung") {
-            return `
-                <div class="settings-section-title">Persönliche Einstellungen</div>
-
-                ${settingRow("Dein Name", "Name in der Sidebar.", `
-                    <input id="pref-name" type="text" maxlength="40">
-                `)}
-
-                <div class="setting-block">
-                    <label for="pref-instructions">Individuelle Anweisungen</label>
-                    <p class="setting-description">Wie soll FoxAI antworten?</p>
-                    <textarea id="pref-instructions" rows="6"
-                        placeholder="Zum Beispiel: Antworte kurz und verständlich."></textarea>
-                </div>
-            `;
-        }
-
-        if (activeTab === "KI-Modell") {
-            return `
-                <div class="settings-section-title">Aktuelles KI-System</div>
-
-                <div class="settings-model-card">
-                    <div class="settings-model-icon">F</div>
-                    <div>
-                        <strong>FoxAI</strong>
-                        <p>Qwen über Groq</p>
-                        <span class="settings-status">Cloudflare Worker</span>
-                    </div>
-                </div>
-
-                ${settingRow("Modell", "Sprachmodell.", `
-                    <span class="settings-value">Qwen</span>
-                `)}
-
-                ${settingRow("Anbieter", "KI-Infrastruktur.", `
-                    <span class="settings-value">Groq</span>
-                `)}
-
-                <p class="settings-note">
-                    Das Modell wird im Cloudflare Worker eingestellt.
-                </p>
-            `;
-        }
-
-        if (activeTab === "Recherche") {
-            return `
-                <div class="settings-section-title">Internetrecherche</div>
-
-                ${settingRow("Recherche aktivieren", "FoxAI darf das Internet durchsuchen.", `
-                    <label class="settings-switch">
-                        <input type="checkbox" id="pref-research">
-                        <span class="settings-slider"></span>
-                    </label>
-                `)}
-
-                ${settingRow("Suchanbieter", "Rechercheanbieter.", `
-                    <span class="settings-value">Exa</span>
-                `)}
-
-                <p class="settings-note">
-                    Recherche über deinen Cloudflare Worker.
-                </p>
-            `;
-        }
-
-        if (activeTab === "18+-Modus") {
-            const active = !!getValidAdultToken();
-
-            return `
-                <div class="settings-section-title">18+-Modus</div>
-
-                ${settingRow(
-                    "Status",
-                    active
-                        ? "Der Modus ist freigeschaltet."
-                        : "Der Modus ist ausgeschaltet.",
-                    `
-                        <span class="settings-value">
-                            ${active ? "Freigeschaltet" : "Ausgeschaltet"}
-                        </span>
-                    `
-                )}
-
-                <div class="setting-block">
-                    <label for="adult-birthdate">
-                        Freischaltung mit Geburtsdatum
-                    </label>
-
-                    <p class="setting-description">
-                        Gib dein Geburtsdatum zur Alters-Selbstauskunft ein.
-                    </p>
-
-                    <input
-                        id="adult-birthdate"
-                        type="date"
-                        autocomplete="bday"
-                    >
-
-                    <button
-                        class="settings-button primary"
-                        id="adult-unlock-birthdate">
-                        Mit Geburtsdatum freischalten
-                    </button>
-                </div>
-
-                <div class="setting-block">
-                    <label for="adult-developer-code">
-                        Entwicklerfreigabe
-                    </label>
-
-                    <p class="setting-description">
-                        Entwicklercode eingeben. Die Prüfung erfolgt auf dem Server.
-                    </p>
-
-                    <input
-                        id="adult-developer-code"
-                        type="password"
-                        autocomplete="off"
-                        placeholder="Entwicklercode"
-                    >
-
-                    <button
-                        class="settings-button"
-                        id="adult-unlock-developer">
-                        Als Entwickler freischalten
-                    </button>
-                </div>
-
-                ${active ? `
-                    <div class="setting-block">
-                        <button
-                            class="settings-button danger"
-                            id="adult-disable">
-                            18+-Modus deaktivieren
-                        </button>
-                    </div>
-                ` : ""}
-
-                <p class="settings-note">
-                    Die Geburtsdatum-Eingabe ist eine Selbstauskunft
-                    und keine unabhängige Altersverifikation.
-                    Der Freischaltungstoken wird lokal im Browser gespeichert.
-                </p>
-            `;
-        }
-
-        if (activeTab === "Datenschutz") {
-            return `
-                <div class="settings-section-title">Deine Daten</div>
-
-                ${settingRow("Lokale Speicherung", "Chatverläufe im Browser.", `
-                    <span class="settings-value">Browser</span>
-                `)}
-
-                ${settingRow("Datenexport", "Chats herunterladen.", `
-                    <button class="settings-button" id="export-chats">Exportieren</button>
-                `)}
-
-                <p class="settings-note">
-                    Nachrichten werden an deinen Worker und den KI-Anbieter übertragen.
-                </p>
-            `;
-        }
-
-        if (activeTab === "Chats") {
-            return `
-                <div class="settings-section-title">Chatverwaltung</div>
-
-                ${settingRow("Chats exportieren", "Chatverlauf als JSON.", `
-                    <button class="settings-button" id="export-chats">Exportieren</button>
-                `)}
-
-                ${settingRow("Alle Chats löschen", "Löscht den lokalen Chatverlauf.", `
-                    <button class="settings-button danger" id="delete-all-chats">Alle löschen</button>
-                `)}
-            `;
-        }
-
-        if (activeTab === "Konto") {
-            return `
-                <div class="settings-section-title">Dein Profil</div>
-
-                ${settingRow("Profilname", "Name in deiner Sidebar.", `
-                    <input id="pref-name" type="text" maxlength="40">
-                `)}
-
-                <p class="settings-note">
-                    FoxAI verwendet derzeit ein lokales Profil.
-                    Ein Online-Konto ist noch nicht eingerichtet.
-                </p>
-            `;
-        }
-
-        return `
-            <div class="settings-about">
-                <div class="settings-about-logo">F</div>
-                <h2>FoxAI</h2>
-                <p>Dein KI-Assistent.</p>
-                <span>Entwickelt von Byteon</span>
-            </div>
-
-            ${settingRow("Version", "Aktuelle Entwicklungsfassung.", `
-                <span class="settings-value">v0.6</span>
-            `)}
-
-            ${settingRow("Website", "FoxAI auf GitHub Pages.", `
-                <a class="settings-link"
-                   href="https://byteon-droid.github.io/FoxAI/"
-                   target="_blank"
-                   rel="noopener noreferrer">Öffnen ↗</a>
-            `)}
-
-            ${settingRow("GitHub", "Quellcode des Projekts.", `
-                <a class="settings-link"
-                   href="https://github.com/byteon-droid/FoxAI"
-                   target="_blank"
-                   rel="noopener noreferrer">Repository ↗</a>
-            `)}
-        `;
-    }
-
-    function render() {
-        dialog.innerHTML = `
-            <div class="settings-header">
-                <div>
-                    <div class="settings-eyebrow">FOXAI</div>
-                    <h2>Einstellungen</h2>
-                </div>
-
-                <button class="settings-close" id="settings-close">×</button>
-            </div>
-
-            <div class="settings-search-wrap">
-                <span>⌕</span>
-                <input type="search"
-                    id="settings-search"
-                    placeholder="Einstellungen durchsuchen…"
-                    value="${escapeHTML(searchQuery)}">
-            </div>
-
-            <div class="settings-layout">
-                <nav class="settings-nav">
-                    ${categories.map(category => `
-                        <button
-                            class="settings-nav-item ${activeTab === category.name ? "active" : ""}"
-                            data-category="${category.name}">
-                            <span class="settings-nav-icon">${category.icon}</span>
-                            <span>${category.name}</span>
-                        </button>
-                    `).join("")}
-                </nav>
-
-                <section class="settings-panel">
-                    <div class="settings-panel-heading">
-                        <h3>${activeTab}</h3>
-                        <p>${categories.find(c => c.name === activeTab).description}</p>
-                    </div>
-
-                    <div class="settings-content">
-                        ${renderContent()}
-                    </div>
-                </section>
-            </div>
-
-            <div class="settings-footer">
-                <span class="settings-footer-note">FoxAI · by Byteon</span>
-
-                <div>
-                    <button class="settings-button" id="settings-cancel">Schließen</button>
-                    <button class="settings-button primary" id="settings-save">Speichern</button>
-                </div>
-            </div>
-        `;
-
-        const setValue = (selector, value) => {
-            const element = dialog.querySelector(selector);
-            if (element) element.value = value;
-        };
-
-        setValue("#pref-font", draft.fontSize);
-        setValue("#pref-enter", draft.enterMode);
-        setValue("#pref-name", draft.username);
-        setValue("#pref-instructions", draft.instructions);
-
-        const research = dialog.querySelector("#pref-research");
-        if (research) research.checked = draft.research;
-
-        const saving = dialog.querySelector("#pref-save-chats");
-        if (saving) saving.checked = draft.saveChats;
-
-        dialog.querySelectorAll("[data-category]").forEach(button => {
-            button.addEventListener("click", () => {
-                collectDraft();
-                activeTab = button.dataset.category;
-                render();
-            });
-        });
-
-        dialog.querySelector("#settings-close").addEventListener("click", () => dialog.close());
-        dialog.querySelector("#settings-cancel").addEventListener("click", () => dialog.close());
-
-        dialog.querySelector("#settings-save").addEventListener("click", () => {
-            collectDraft();
-
-            const wasSaving = preferences.saveChats;
-
-            preferences = {
-                ...preferences,
-                ...draft,
-                username: (draft.username || "").trim() || "Benutzer"
-            };
-
-            if (wasSaving && !preferences.saveChats) {
-                localStorage.removeItem(STORAGE_KEY);
-            } else if (preferences.saveChats) {
-                saveChats();
-            }
-
-            savePreferences();
-            renderHistory();
-            showToast("Einstellungen gespeichert.");
-            dialog.close();
-        });
-
-        dialog.querySelector("#export-chats")?.addEventListener("click", exportChats);
-
-        dialog.querySelector("#delete-all-chats")?.addEventListener("click", () => {
-            if (!confirm("Wirklich alle Chats löschen?")) return;
-
-            chats = [];
-            activeChatId = null;
-            localStorage.removeItem(STORAGE_KEY);
-
-            createChat();
-            showToast("Alle Chats wurden gelöscht.");
-            dialog.close();
-        });
-
-        /* 18+-FREISCHALTUNG MIT GEBURTSDATUM */
-
-        dialog.querySelector("#adult-unlock-birthdate")?.addEventListener("click", async event => {
-            const button = event.currentTarget;
-            const birthDate = dialog.querySelector("#adult-birthdate")?.value;
-
-            if (!birthDate) {
-                showToast("Bitte gib dein Geburtsdatum ein.");
-                return;
-            }
-
-            button.disabled = true;
-            button.textContent = "Prüfe …";
-
-            try {
-                await requestAdultUnlock({ birthDate });
-
-                showToast("Freischaltung erfolgreich.");
-                render();
-
-            } catch (error) {
-                console.error("Altersfreigabe:", error);
-                showToast(error.message);
-
-            } finally {
-                button.disabled = false;
-            }
-        });
-
-        /* 18+-FREISCHALTUNG MIT ENTWICKLERCODE */
-
-        dialog.querySelector("#adult-unlock-developer")?.addEventListener("click", async event => {
-            const button = event.currentTarget;
-            const codeInput = dialog.querySelector("#adult-developer-code");
-            const developerCode = codeInput?.value.trim();
-
-            if (!developerCode) {
-                showToast("Bitte gib den Entwicklercode ein.");
-                return;
-            }
-
-            button.disabled = true;
-            button.textContent = "Prüfe …";
-
-            try {
-                await requestAdultUnlock({ developerCode });
-
-                if (codeInput) codeInput.value = "";
-
-                showToast("Entwicklerfreigabe erfolgreich.");
-                render();
-
-            } catch (error) {
-                console.error("Entwicklerfreigabe:", error);
-                showToast(error.message);
-
-            } finally {
-                button.disabled = false;
-            }
-        });
-
-        /* 18+-MODUS DEAKTIVIEREN */
-
-        dialog.querySelector("#adult-disable")?.addEventListener("click", () => {
-            disableAdultMode();
-            render();
-        });
-
-        dialog.querySelector("#settings-search").addEventListener("input", event => {
-            searchQuery = event.target.value.toLowerCase().trim();
-
-            const matching = categories.filter(category =>
-                (category.name + " " + category.description)
-                    .toLowerCase().includes(searchQuery)
-            );
-
-            dialog.querySelectorAll(".settings-nav-item").forEach(button => {
-                button.hidden = !!searchQuery &&
-                    !matching.some(c => c.name === button.dataset.category);
-            });
-
-            if (searchQuery && matching.length && !matching.some(c => c.name === activeTab)) {
-                collectDraft();
-                activeTab = matching[0].name;
-                render();
-            }
-        });
-    }
-
-    render();
-
-    if (!dialog.open) dialog.showModal();
-}
-
-/* =========================================
-   SIDEBAR – FOXAI v0.6
-========================================= */
-
-function openMobileSidebar() {
-    if (window.innerWidth > 760) return;
-
-    $("sidebar")?.classList.add("open");
-    $("mobile-backdrop")?.classList.add("show");
-}
-
-function closeMobileSidebar() {
-    $("sidebar")?.classList.remove("open");
-    $("mobile-backdrop")?.classList.remove("show");
-}
-
-function toggleDesktopSidebar() {
-    if (window.innerWidth <= 760) return;
-
-    $("app")?.classList.toggle("sidebar-collapsed");
-}
-
-$("open-sidebar")?.addEventListener("click", () => {
-    if (window.innerWidth <= 760) {
-        openMobileSidebar();
-    } else {
-        toggleDesktopSidebar();
-    }
-});
-
-$("sidebar-toggle")?.addEventListener("click", () => {
-    if (window.innerWidth <= 760) {
-        closeMobileSidebar();
-    } else {
-        toggleDesktopSidebar();
-    }
-});
-
-$("mobile-backdrop")?.addEventListener("click", closeMobileSidebar);
-
-/* =========================================
-   EVENTS
-========================================= */
-
-$("new-chat")?.addEventListener("click", createChat);
-
-$("settings")?.addEventListener("click", openSettings);
-$("top-settings")?.addEventListener("click", openSettings);
-
-$("brand-home")?.addEventListener("click", event => {
-    event.preventDefault();
-    createChat();
-});
-
-$("search-chats")?.addEventListener("click", () => {
-    const search = $("chat-search");
-    if (!search) return;
-
-    search.hidden = !search.hidden;
-
-    if (!search.hidden) {
-        search.focus();
-    } else {
-        search.value = "";
-        renderHistory();
-    }
-});
-
-$("chat-search")?.addEventListener("input", event => {
-    renderHistory(event.target.value);
-});
-
-$("plus-button")?.addEventListener("click", () => {
-    showToast("Weitere Funktionen kommen später.");
-});
-
-$("chat-form")?.addEventListener("submit", event => {
-    event.preventDefault();
-
-    if (isSending) {
-        activeRequestController?.abort();
-        return;
-    }
-
-    sendMessage($("message")?.value || "");
-});
-
-$("message")?.addEventListener("keydown", event => {
-    if (event.key !== "Enter") return;
-
-    if (preferences.enterMode === "enter" && !event.shiftKey) {
-        event.preventDefault();
-        sendMessage($("message").value);
-    }
-
-    if (preferences.enterMode === "ctrl" && event.ctrlKey) {
-        event.preventDefault();
-        sendMessage($("message").value);
-    }
-});
-
-$("message")?.addEventListener("input", () => {
-    const input = $("message");
-    input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight, 180) + "px";
-});
-
-window.addEventListener("resize", () => {
-    if (window.innerWidth > 760) {
-        closeMobileSidebar();
-    }
-});
-
-/* =========================================
-   START
-========================================= */
-
-getValidAdultToken();
-savePreferences();
-loadChats();
+        { name: "KI-Modell", icon: "✧
