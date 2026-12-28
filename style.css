@@ -802,3 +802,138 @@ button:disabled {
     gap: 9px;
   }
 }
+
+/* FOXAI – SCHÖNE KI-ANTWORTEN */
+
+.message-content {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: var(--chat-font-size);
+  line-height: 1.8;
+  letter-spacing: 0.01em;
+  color: #e8e8e8;
+  overflow-wrap: anywhere;
+}
+
+.message.assistant .message-content {
+  max-width: 100%;
+}
+
+.message-content p {
+  margin: 0 0 17px;
+}
+
+.message-content p:last-child {
+  margin-bottom: 0;
+}
+
+.message-content h1,
+.message-content h2,
+.message-content h3,
+.message-content h4 {
+  color: #fff;
+  line-height: 1.35;
+  font-weight: 750;
+  margin: 27px 0 13px;
+}
+
+.message-content h1 { font-size: 1.65em; }
+.message-content h2 { font-size: 1.4em; }
+.message-content h3 { font-size: 1.2em; }
+.message-content h4 { font-size: 1.05em; }
+
+.message-content strong {
+  color: #fff;
+  font-weight: 750;
+}
+
+.message-content em {
+  color: #dedede;
+}
+
+.message-content ul,
+.message-content ol {
+  padding-left: 26px;
+  margin: 12px 0 20px;
+}
+
+.message-content li {
+  padding-left: 5px;
+  margin: 8px 0;
+}
+
+.message-content li::marker {
+  color: var(--red);
+}
+
+.message-content a {
+  color: #ff7772;
+  text-decoration: none;
+  border-bottom: 1px solid #e5393555;
+  transition: color .2s;
+}
+
+.message-content a:hover {
+  color: #ffaaa6;
+}
+
+.message-content blockquote {
+  margin: 18px 0;
+  padding: 12px 17px;
+  border-left: 3px solid var(--red);
+  background: #202020;
+  border-radius: 0 9px 9px 0;
+  color: #c9c9c9;
+}
+
+.message-content code {
+  background: #252525;
+  color: #ff9994;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-family: monospace;
+  font-size: .9em;
+}
+
+.message-content pre {
+  background: #191919;
+  border: 1px solid #353535;
+  border-radius: 10px;
+  padding: 16px;
+  overflow-x: auto;
+  margin: 17px 0;
+}
+
+.message-content pre code {
+  background: transparent;
+  padding: 0;
+  color: #eee;
+}
+
+.message-content hr {
+  border: 0;
+  border-top: 1px solid #353535;
+  margin: 24px 0;
+}
+
+.message-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0;
+  font-size: .92em;
+}
+
+.message-content th,
+.message-content td {
+  border: 1px solid #383838;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.message-content th {
+  background: #252525;
+  color: white;
+}
+
+.message-content tr:nth-child(even) {
+  background: #1b1b1b;
+}
