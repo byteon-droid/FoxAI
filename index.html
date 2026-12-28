@@ -1,156 +1,96 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111113">
   <title>FoxAI</title>
   <link rel="stylesheet" href="style.css">
-
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
-  <script src="script.js" defer></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script defer src="script.js"></script>
 </head>
 <body>
-  <div class="app" id="app">
-    <div class="mobile-backdrop" id="mobile-backdrop"></div>
+<div class="app">
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div><span>FoxAI</span>
+      <button class="icon-btn mobile-only" id="close-sidebar" aria-label="Menü schließen">×</button>
+    </div>
+    <button class="new-chat" id="new-chat"><span>＋</span> Neuer Chat</button>
+    <label class="searchbox"><span>⌕</span><input id="chat-search" type="search" placeholder="Chats durchsuchen"></label>
+    <div class="section-label">VERLAUF</div>
+    <div class="history" id="history"></div>
+    <div class="profile">
+      <div class="avatar" id="profile-avatar">S</div>
+      <div class="profile-copy"><strong id="profile-name">Simon</strong><small>Lokales Profil</small></div>
+      <button class="icon-btn" id="open-settings-side" aria-label="Einstellungen">⚙</button>
+    </div>
+  </aside>
 
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-icon">F</div>
-        <span>FoxAI</span>
-        <button class="icon-button mobile-close" id="sidebar-toggle" aria-label="Menü schließen">×</button>
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" id="open-sidebar" aria-label="Menü öffnen">☰</button>
+      <div class="top-title"><strong>FoxAI</strong><span>v0.7</span></div>
+      <div class="top-actions">
+        <span class="online"><i></i> Online</span>
+        <button class="icon-btn" id="open-settings" aria-label="Einstellungen">⚙</button>
       </div>
+    </header>
 
-      <button class="new-chat-button" id="new-chat">
-        <span>＋</span> Neuer Chat
-      </button>
-
-      <div class="sidebar-search">
-        <span>⌕</span>
-        <input id="chat-search" type="search" placeholder="Chats durchsuchen">
-      </div>
-
-      <div class="history-heading">VERLAUF</div>
-      <div class="chat-history" id="chat-history"></div>
-
-      <div class="sidebar-footer">
-        <div class="account-avatar" id="account-avatar">S</div>
-        <div class="account-details">
-          <strong id="account-name">Simon</strong>
-          <span>Lokales Profil</span>
-        </div>
-        <button class="icon-button" id="settings" aria-label="Einstellungen">⚙</button>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <button class="icon-button menu-button" id="open-sidebar" aria-label="Menü öffnen">☰</button>
-        <div class="topbar-title">
-          <strong>FoxAI</strong>
-          <span>v0.7</span>
-        </div>
-        <div class="topbar-actions">
-          <div class="online-status"><span></span> Online</div>
-          <button class="icon-button" id="top-settings" aria-label="Einstellungen">⚙</button>
-        </div>
-      </header>
-
-      <section class="chat-area">
-        <div class="messages" id="messages">
-          <div class="welcome" id="welcome">
-            <div class="welcome-logo">F</div>
-            <h1>Was möchtest du wissen?</h1>
-            <p>Dein persönlicher KI-Assistent.</p>
-            <div class="suggestions">
-              <button class="suggestion" data-prompt="Erkläre mir ein interessantes technisches Thema.">
-                <span>⌘</span>
-                <div><strong>Technik entdecken</strong><small>Neue Technologien verstehen</small></div>
-              </button>
-              <button class="suggestion" data-prompt="Hilf mir, eine Idee weiterzuentwickeln.">
-                <span>✦</span>
-                <div><strong>Ideen entwickeln</strong><small>Gemeinsam kreativ werden</small></div>
-              </button>
-              <button class="suggestion" data-prompt="Fasse die wichtigsten Nachrichten zusammen.">
-                <span>⌕</span>
-                <div><strong>Informationen finden</strong><small>Wissen und Recherche</small></div>
-              </button>
-            </div>
+    <section class="chat-shell">
+      <div class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          <div class="welcome-mark">F</div>
+          <h1>Was möchtest du wissen?</h1>
+          <p>Dein persönlicher KI-Assistent.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Erkläre mir ein interessantes technisches Thema."><b>⌘</b><span><strong>Technik entdecken</strong><small>Neue Technologien verstehen</small></span></button>
+            <button class="suggestion" data-prompt="Hilf mir, eine Idee weiterzuentwickeln."><b>✦</b><span><strong>Ideen entwickeln</strong><small>Gemeinsam kreativ werden</small></span></button>
+            <button class="suggestion" data-prompt="Fasse ein aktuelles Thema zusammen."><b>⌕</b><span><strong>Informationen finden</strong><small>Wissen und Recherche</small></span></button>
           </div>
         </div>
+      </div>
+      <form class="composer" id="chat-form">
+        <button type="button" class="tool-btn" id="research-toggle" title="Internetrecherche umschalten" aria-label="Recherche umschalten">⌕</button>
+        <textarea id="message" rows="1" placeholder="Nachricht an FoxAI …" autocomplete="off"></textarea>
+        <button type="button" class="stop-btn" id="stop" hidden aria-label="Antwort stoppen">■</button>
+        <button type="submit" class="send-btn" id="send" aria-label="Senden">↑</button>
+      </form>
+      <div class="composer-foot"><span id="mode-indicator">Normaler Modus</span><span>FoxAI kann Fehler machen. Prüfe wichtige Informationen.</span></div>
+    </section>
+  </main>
+</div>
 
-        <form class="composer" id="chat-form">
-          <button type="button" class="composer-tool" id="research-toggle" title="Internetrecherche umschalten" aria-label="Recherche umschalten">⌕</button>
-          <textarea id="message" rows="1" placeholder="Nachricht an FoxAI ..." autocomplete="off"></textarea>
-          <button type="button" class="stop-button" id="stop" hidden title="Antwort stoppen">■</button>
-          <button type="submit" class="send-button" id="send" aria-label="Nachricht senden">↑</button>
-        </form>
-        <div class="composer-note" id="composer-note">FoxAI kann Fehler machen. Überprüfe wichtige Informationen.</div>
-      </section>
-    </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="settings" id="settings">
+  <header class="dialog-head"><div><small>FOXAI</small><h2>Einstellungen</h2></div><button class="icon-btn" id="close-settings" aria-label="Schließen">×</button></header>
+  <div class="settings-body">
+    <section class="setting-section">
+      <h3>Allgemein</h3>
+      <label class="setting-row"><span><strong>Profilname</strong><small>Dein Anzeigename</small></span><input id="pref-name" maxlength="32" value="Simon"></label>
+      <label class="setting-row"><span><strong>Schriftgröße</strong><small>Text im Chat</small></span><select id="pref-font"><option value="small">Klein</option><option value="medium" selected>Normal</option><option value="large">Groß</option></select></label>
+      <label class="setting-row"><span><strong>Enter-Taste</strong><small>Nachricht senden oder neue Zeile</small></span><select id="pref-enter"><option value="send">Enter sendet</option><option value="newline">Enter macht neue Zeile</option></select></label>
+      <label class="setting-row"><span><strong>Internetrecherche</strong><small>Standardmäßig aktivieren</small></span><input id="pref-research" type="checkbox"></label>
+      <label class="setting-row"><span><strong>Chats speichern</strong><small>Im lokalen Browser speichern</small></span><input id="pref-save" type="checkbox" checked></label>
+      <label class="setting-block"><strong>Eigene Anweisungen</strong><small>Zusätzliche Vorgaben für FoxAI</small><textarea id="pref-instructions" rows="3" placeholder="Zum Beispiel: Antworte klar und strukturiert."></textarea></label>
+    </section>
+
+    <section class="setting-section adult-section">
+      <div class="adult-heading"><div><span class="adult-tag">18+</span><h3>Erwachsenenmodus</h3></div><span id="adult-status" class="status-pill">Deaktiviert</span></div>
+      <p class="setting-help">Optionaler Modus für Inhalte für Erwachsene. Die Freischaltung gilt nur für dieses Browserprofil und läuft automatisch ab.</p>
+      <label class="setting-block"><strong>Geburtsdatum</strong><small>Nur zur Alters-Selbstauskunft bei der Freischaltung. Es wird nicht dauerhaft gespeichert.</small><input id="adult-dob" type="date" autocomplete="bday"></label>
+      <div class="adult-actions"><button class="primary-btn" id="adult-enable">Freischalten</button><button class="secondary-btn" id="adult-disable" disabled>Deaktivieren</button></div>
+      <p class="tiny-note">Die Geburtsdatumsabfrage ist keine amtliche Ausweisprüfung. Für verifizierte Alterskontrollen muss ein geeigneter externer Prüfdienst angebunden werden.</p>
+    </section>
+
+    <section class="setting-section about">
+      <h3>Über FoxAI</h3><p>Version 0.7 · Entwickelt von Byteon</p>
+    </section>
   </div>
-
-  <div class="toast" id="toast"></div>
-
-  <dialog class="settings-dialog" id="settings-dialog">
-    <div class="dialog-header">
-      <div>
-        <span class="eyebrow">FOXAI</span>
-        <h2>Einstellungen</h2>
-      </div>
-      <button class="icon-button" id="close-settings" aria-label="Schließen">×</button>
-    </div>
-
-    <div class="settings-content">
-      <label class="setting-row">
-        <span><strong>Profilname</strong><small>Wie FoxAI dich nennen soll</small></span>
-        <input id="username-setting" type="text" maxlength="32" value="Simon">
-      </label>
-
-      <label class="setting-row">
-        <span><strong>Schriftgröße</strong><small>Text im Chat</small></span>
-        <select id="font-size-setting">
-          <option value="small">Klein</option>
-          <option value="medium" selected>Normal</option>
-          <option value="large">Groß</option>
-        </select>
-      </label>
-
-      <label class="setting-row">
-        <span><strong>Enter-Taste</strong><small>Verhalten beim Schreiben</small></span>
-        <select id="enter-setting">
-          <option value="send">Enter sendet</option>
-          <option value="newline">Enter macht neue Zeile</option>
-        </select>
-      </label>
-
-      <label class="setting-row">
-        <span><strong>Internetrecherche</strong><small>Recherche standardmäßig aktivieren</small></span>
-        <input id="research-setting" type="checkbox">
-      </label>
-
-      <label class="setting-row">
-        <span><strong>Chats speichern</strong><small>Unterhaltungen lokal im Browser speichern</small></span>
-        <input id="save-chats-setting" type="checkbox" checked>
-      </label>
-
-      <label class="setting-block">
-        <strong>Eigene Anweisungen</strong>
-        <small>Lege fest, wie FoxAI antworten soll.</small>
-        <textarea id="instructions-setting" rows="4" placeholder="Zum Beispiel: Antworte möglichst klar und ausführlich."></textarea>
-      </label>
-
-      <div class="settings-about">
-        <strong>Über FoxAI</strong>
-        <span>Version 0.7 · Entwickelt von Byteon</span>
-      </div>
-    </div>
-
-    <div class="dialog-footer">
-      <button class="secondary-button" id="clear-chats">Alle Chats löschen</button>
-      <button class="primary-button" id="save-settings">Speichern</button>
-    </div>
-  </dialog>
+  <footer class="dialog-foot"><button class="danger-ghost" id="clear-chats">Alle Chats löschen</button><button class="primary-btn" id="save-settings">Speichern</button></footer>
+</dialog>
 </body>
 </html>
